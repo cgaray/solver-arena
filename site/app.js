@@ -54,7 +54,6 @@ let reqSeq = 0;
 
 // DOM refs
 const els = {
-  metaPill: document.getElementById('meta-pill'),
   navTabs: document.querySelectorAll('.nav-tab'),
   views: document.querySelectorAll('.view'),
   themeToggle: document.getElementById('theme-toggle'),
@@ -381,7 +380,6 @@ async function init() {
   const wasmCount = benchData.solvers.filter((s) => s.wasm).length;
   const nativeOnlyCount = totalSolvers - wasmCount;
 
-  els.metaPill.textContent = `${totalSolvers} solvers · ${wasmCount} in WASM · ${benchData.problems.length} problems`;
   els.rtWasm.textContent = `WASM (${wasmCount})`;
   els.rtNative.textContent = `Native-Only (${nativeOnlyCount})`;
   els.nativeCardTitle.textContent = `Pre-Computed Native Results (${totalSolvers} Solvers)`;

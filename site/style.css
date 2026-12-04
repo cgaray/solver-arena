@@ -678,7 +678,6 @@ tbody tr.clickable:hover { background: var(--surface-2); }
     gap: 8px;
     flex-wrap: wrap;
   }
-  #meta-pill { display: none; }
   .nav-tabs {
     order: 3;
     width: 100%;
