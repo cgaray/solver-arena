@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>solver-arena — LP, QP &amp; MIP Solver Benchmarks &amp; Live WebAssembly Arena</title>
+  <meta name="description" content="Open-source benchmark leaderboard and live in-browser WebAssembly arena comparing LP, QP, and MIP optimization solvers on verified correctness and speed." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">solver-arena</span>
+      <span id="meta-pill" class="pill">7 solvers · 5 live in WASM</span>
+    </div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-view="leaderboard">Leaderboard</button>
+      <button class="nav-tab" data-view="explorer">Problem Explorer &amp; WASM Arena</button>
+      <button class="nav-tab" data-view="custom">Custom Model</button>
+    </nav>
+    <div class="top-actions">
+      <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">GitHub</a>
+      <button id="theme-toggle" class="icon-btn" title="Toggle light/dark theme" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: LEADERBOARD -->
+    <section id="view-leaderboard" class="view active">
+      <div class="hero">
+        <div>
+          <h1>Optimization Solver Arena</h1>
+          <p class="hero-sub">
+            Reproducible native benchmarks for WASM and native-only LP, QP, and MIP solvers — graded by
+            <strong>independent unscaled residual verification</strong> and <strong>shifted geometric mean speed</strong>.
+            Click any problem to inspect solver outputs and race all 5 WebAssembly solvers live on your CPU.
+          </p>
+        </div>
+        <div id="hw-card" class="hw-card"></div>
+      </div>
+
+      <div class="filter-bar">
+        <div id="suite-pills" class="pill-group"></div>
+        <div class="pill-group">
+          <button class="filter-pill active" data-runtime="all">All Solvers</button>
+          <button class="filter-pill" data-runtime="wasm">WASM-Enabled (5)</button>
+          <button class="filter-pill" data-runtime="native">Native-Only (2)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Solver Rankings</h2>
+          <span class="muted">Ranked by verified solve rate, then shifted geo-mean (10 ms shift, 20 s timeout)</span>
+        </div>
+        <div class="table-wrap">
+          <table id="leaderboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Solver</th>
+                <th>Runtime</th>
+                <th>Supports</th>
+                <th class="num">Correctness</th>
+                <th class="num">Solved</th>
+                <th class="num">Shifted Geo-Mean</th>
+                <th class="num">#1 Wins</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Benchmark Matrix</h2>
+          <span class="muted">Click any row to open the Problem Explorer &amp; live WASM race</span>
+        </div>
+        <div class="table-wrap">
+          <table id="matrix-table">
+            <thead id="matrix-head"></thead>
+            <tbody id="matrix-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PROBLEM EXPLORER & INTERACTIVE WASM ARENA -->
+    <section id="view-explorer" class="view">
+      <div class="explorer-bar">
+        <div class="header-group">
+          <label class="field-label" for="problem-select">Problem</label>
+          <select id="problem-select" class="select"></select>
+          <span id="problem-badges" class="header-group"></span>
+        </div>
+        <div class="header-group">
+          <button id="back-to-lb" class="btn btn-ghost btn-sm">← All Benchmarks</button>
+        </div>
+      </div>
+
+      <div id="problem-desc-card" class="card problem-summary"></div>
+
+      <div class="split-grid">
+        <!-- Left: Pre-computed native results -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Pre-Computed Native Results (All 7 Solvers)</h2>
+            <span class="muted">Includes native-only SCIP &amp; lp_solve · verified unscaled residuals</span>
+          </div>
+          <div id="native-bars" class="bar-chart"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Solver</th>
+                  <th>Status</th>
+                  <th class="num">Time</th>
+                  <th class="num">Objective</th>
+                  <th class="num">Row Viol</th>
+                  <th class="num">Bound Viol</th>
+                  <th>Verified</th>
+                </tr>
+              </thead>
+              <tbody id="native-results-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right: Live WASM Race -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Live In-Browser WebAssembly Race</h2>
+            <span id="wasm-status-pill" class="pill">ready</span>
+          </div>
+          <div class="arena-controls">
+            <div id="arena-solver-checks" class="solver-checks"></div>
+            <div class="action-buttons">
+              <button id="race-btn" class="btn btn-primary">Race Selected in Browser</button>
+              <button id="arena-exact-btn" class="btn btn-sm" title="Solve LP in exact rational arithmetic (feasible)">Exact LP</button>
+              <button id="arena-iis-btn" class="btn btn-sm" title="Explain infeasible model with IIS (feasible)">Explain IIS</button>
+              <button id="stop-race-btn" class="btn btn-danger btn-sm" hidden>Stop All</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>WASM Solver</th>
+                  <th>Status</th>
+                  <th class="num">Browser Time</th>
+                  <th class="num">Objective</th>
+                  <th class="num">Max Viol</th>
+                  <th>Verified</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="live-results-body">
+                <tr><td colspan="7" class="empty-cell">Click <strong>Race Selected in Browser</strong> to run WASM solvers directly on your CPU.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="inspector-box" class="inspector-box" hidden>
+            <div class="inspector-header">
+              <strong id="inspector-title">Solution Inspector</strong>
+              <div class="header-group">
+                <input id="var-filter" class="input-sm" type="search" placeholder="Filter variables…" />
+                <label class="check"><input id="show-zeros" type="checkbox" /> Show zeros</label>
+              </div>
+            </div>
+            <div id="inspector-content" class="inspector-scroll"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable model viewer -->
+      <div class="card">
+        <div class="card-header">
+          <div class="header-group">
+            <h2>Model Source (Editable)</h2>
+            <select id="format-select" class="select select-xs">
+              <option value="auto" selected>Auto (LP/MPS)</option>
+              <option value="lp">CPLEX LP</option>
+              <option value="mps">Free MPS</option>
+              <option value="fixed_mps">Fixed MPS</option>
+            </select>
+          </div>
+          <div class="header-group">
+            <label class="btn btn-ghost btn-sm" for="file-upload">Upload .lp/.mps/.gz</label>
+            <input id="file-upload" type="file" accept=".lp,.mps,.gz,.txt" hidden />
+            <button id="reset-model-btn" class="btn btn-ghost btn-sm">Reset</button>
+            <button id="share-model-btn" class="btn btn-ghost btn-sm">Share Link</button>
+          </div>
+        </div>
+        <div id="editor-drop" class="editor-wrap">
+          <textarea id="model-editor" spellcheck="false" autocomplete="off" aria-label="LP or MPS model editor"></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><strong>solver-arena</strong> — Independent, reproducible LP · QP · MIP benchmarks &amp; client-side WebAssembly arena</span>
+    <span>All browser solves run 100% locally in Web Workers · Neutral unscaled residual verifier</span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
