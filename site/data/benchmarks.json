@@ -1,30 +1,48 @@
 {
+  "compiler": "rustc 1.99.1 (release) \u00b7 Apple Clang",
+  "feas_tol": 1e-05,
   "generated_at": "2026-12-03",
-  "hardware": "Apple Silicon (macOS arm64, release build)",
+  "hardware": "Apple M5 Pro (18 cores, 48 GB RAM, macOS 27.2.1)",
+  "mip_rel_gap": 0.0001,
+  "obj_rel_tol": 0.0001,
   "problems": [
     {
       "browser_ready": true,
       "constrs": 27,
-      "description": "Classic small Netlib LP (32 vars, 27 rows) — solver startup baseline.",
+      "description": "Classic small Netlib LP (32 vars, 27 rows) \u2014 solver startup baseline.",
+      "expected_status": "optimal",
       "id": "netlib_afiro",
       "integers": 0,
       "kind": "LP",
+      "model_format": "lp",
       "model_url": "data/models/netlib_afiro.lp",
       "name": "afiro",
       "nonzeros": 83,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": -464.75314285714285,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 3.8362769691096544e-8,
+          "max_bound_viol": 3.913060351935977e-15,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.2741821819872712e-8,
-          "obj_rel_err": 8.977725873809633e-10,
-          "objective": -464.7531424399002,
+          "max_row_viol": 1.7763568394002505e-14,
+          "obj_rel_err": 0.0,
+          "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.12
+          "time_ms": 0.21
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 3.8362769840768536e-08,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.2741821819872712e-08,
+          "obj_rel_err": 8.977728319986479e-10,
+          "objective": -464.7531424399001,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.1
         },
         "feasible": {
           "correct": true,
@@ -35,18 +53,18 @@
           "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.08
+          "time_ms": 0.07
         },
         "glpk": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 5.684341886080802e-14,
-          "obj_rel_err": 1.2230884230573284e-16,
-          "objective": -464.7531428571428,
+          "max_row_viol": 1.4210854715202004e-14,
+          "obj_rel_err": 0.0,
+          "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2.65
+          "time_ms": 0.03
         },
         "highs": {
           "correct": true,
@@ -57,7 +75,7 @@
           "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.22
+          "time_ms": 0.15
         },
         "lpsolve": {
           "correct": true,
@@ -68,18 +86,18 @@
           "objective": -464.75314285714273,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.14
+          "time_ms": 0.05
         },
         "microlp": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 3.979545226684422e-8,
+          "max_row_viol": 3.979545226684422e-08,
           "obj_rel_err": 0.0,
           "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.09
+          "time_ms": 0.08
         },
         "scip": {
           "correct": true,
@@ -90,7 +108,7 @@
           "objective": -464.75314285714285,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1.15
+          "time_ms": 0.25
         }
       },
       "sense": "minimize",
@@ -101,91 +119,105 @@
       "browser_ready": true,
       "constrs": 56,
       "description": "Classic small Netlib LP (97 vars, 56 rows).",
+      "expected_status": "optimal",
       "id": "netlib_adlittle",
       "integers": 0,
       "kind": "LP",
+      "model_format": "lp",
       "model_url": "data/models/netlib_adlittle.lp",
       "name": "adlittle",
       "nonzeros": 383,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 225494.9631623803,
+      "reference_obj": 225494.96316238,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 3.468008238587223e-10,
+          "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.6219184601217194e-9,
-          "obj_rel_err": 7.37852273411053e-10,
-          "objective": 225494.96332876227,
+          "max_row_viol": 5.684341886080802e-14,
+          "obj_rel_err": 1.5487971907794267e-15,
+          "objective": 225494.96316238036,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.46
+          "time_ms": 0.43
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 3.468002220505611e-10,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.6219098003821273e-09,
+          "obj_rel_err": 7.378533059425145e-10,
+          "objective": 225494.9633287622,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.42
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 2.9558577807620168e-12,
-          "obj_rel_err": 7.743985953897123e-16,
+          "obj_rel_err": 2.0650629210392354e-15,
           "objective": 225494.96316238047,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.61
+          "time_ms": 0.53
         },
         "glpk": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.8189894035458565e-12,
-          "obj_rel_err": 5.162657302598082e-16,
-          "objective": 225494.96316238018,
+          "max_row_viol": 1.2732925824820995e-11,
+          "obj_rel_err": 1.3035709689060175e-14,
+          "objective": 225494.96316237707,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 3.06
+          "time_ms": 0.38
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 2.2737367544323206e-13,
-          "obj_rel_err": 5.162657302598082e-16,
+          "obj_rel_err": 7.743985953897133e-16,
           "objective": 225494.96316238018,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.56
+          "time_ms": 0.52
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 2.2737367544323206e-13,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 1.2906643256495222e-15,
           "objective": 225494.9631623803,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.46
+          "time_ms": 0.34
         },
         "microlp": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 4.547473508864641e-13,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 1.2906643256495222e-15,
           "objective": 225494.9631623803,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.75
+          "time_ms": 0.68
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 4.547473508864641e-13,
-          "obj_rel_err": 7.743985953897123e-16,
+          "obj_rel_err": 5.162657302598089e-16,
           "objective": 225494.96316238013,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2.24
+          "time_ms": 1.37
         }
       },
       "sense": "minimize",
@@ -196,91 +228,105 @@
       "browser_ready": true,
       "constrs": 821,
       "description": "Medium Netlib LP (1,571 vars, 821 rows).",
+      "expected_status": "optimal",
       "id": "netlib_25fv47",
       "integers": 0,
       "kind": "LP",
-      "model_url": "data/models/netlib_25fv47.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_25fv47.mps.gz",
       "name": "25fv47",
       "nonzeros": 10400,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 5501.84588828675,
+      "reference_obj": 5501.8458882867,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 1.6368438726391332e-10,
+          "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.0448575338273258e-10,
-          "obj_rel_err": 1.405577309352261e-10,
-          "objective": 5501.845889060077,
+          "max_row_viol": 1.5898393712632242e-12,
+          "obj_rel_err": 9.918431598121143e-15,
+          "objective": 5501.845888286754,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 42.84
+          "time_ms": 66.22
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 1.6419590597318848e-10,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.047937292497636e-10,
+          "obj_rel_err": 1.4105497497267983e-10,
+          "objective": 5501.845889062763,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 38.79
         },
         "feasible": {
           "correct": true,
-          "max_bound_viol": 3.552713678800501e-13,
+          "max_bound_viol": 2.077610338479825e-15,
           "max_int_viol": 0.0,
-          "max_row_viol": 5.087485988042317e-12,
-          "obj_rel_err": 0.0,
+          "max_row_viol": 2.8421709430404007e-12,
+          "obj_rel_err": 9.091895631611048e-15,
           "objective": 5501.84588828675,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 38.22
+          "time_ms": 81.75
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 4.43331106658631e-13,
+          "max_bound_viol": 2.951909058628425e-13,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.000444171950221e-11,
-          "obj_rel_err": 1.6530719330201756e-16,
-          "objective": 5501.845888286749,
+          "max_row_viol": 1.1482370609883219e-11,
+          "obj_rel_err": 7.438823698590858e-15,
+          "objective": 5501.845888286741,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 64.02
+          "time_ms": 56.54
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 3.069544618483633e-12,
-          "obj_rel_err": 6.612287732080702e-16,
+          "obj_rel_err": 9.753124404819125e-15,
           "objective": 5501.8458882867535,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 65.26
+          "time_ms": 68.6
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.5453451851499267e-9,
-          "obj_rel_err": 4.793908605758509e-15,
+          "max_row_viol": 1.5453451851499267e-09,
+          "obj_rel_err": 4.297987025852495e-15,
           "objective": 5501.8458882867235,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 124.66
+          "time_ms": 111.13
         },
         "microlp": {
           "correct": true,
           "max_bound_viol": 1.932709217791479e-27,
           "max_int_viol": 0.0,
           "max_row_viol": 4.547473508864641e-13,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 9.091895631611048e-15,
           "objective": 5501.84588828675,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 308.03
+          "time_ms": 287.83
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 1.2434497875801753e-14,
           "max_int_viol": 0.0,
           "max_row_viol": 1.0913936421275139e-11,
-          "obj_rel_err": 8.265359665100878e-16,
+          "obj_rel_err": 9.918431598121143e-15,
           "objective": 5501.845888286754,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 254.65
+          "time_ms": 237.41
         }
       },
       "sense": "minimize",
@@ -291,91 +337,105 @@
       "browser_ready": true,
       "constrs": 2324,
       "description": "Brookhaven energy system Netlib LP (3,489 vars, 2,324 rows).",
+      "expected_status": "optimal",
       "id": "netlib_bnl2",
       "integers": 0,
       "kind": "LP",
-      "model_url": "data/models/netlib_bnl2.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_bnl2.mps.gz",
       "name": "bnl2",
       "nonzeros": 13999,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 1811.2365403585475,
+      "reference_obj": 1811.2365403585,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 1.5431602292691752e-9,
+          "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 5.887332843457216e-9,
-          "obj_rel_err": 1.994579384575618e-9,
-          "objective": 1811.2365439712025,
+          "max_row_viol": 4.547473508864641e-13,
+          "obj_rel_err": 2.586022095823824e-14,
+          "objective": 1811.2365403585468,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 150.1
+          "time_ms": 17.3
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 1.5431416169668897e-09,
+          "max_int_viol": 0.0,
+          "max_row_viol": 5.887248910596554e-09,
+          "obj_rel_err": 1.9945958296676388e-09,
+          "objective": 1811.2365439711848,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 140.32
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 7.105427357601002e-14,
           "max_int_viol": 0.0,
           "max_row_viol": 5.897504706808832e-13,
-          "obj_rel_err": 1.2553505319532798e-16,
+          "obj_rel_err": 2.6362361171019565e-14,
           "objective": 1811.2365403585477,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 31.06
+          "time_ms": 28.01
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 2.56286236964384e-12,
+          "max_bound_viol": 1.4362003349251458e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 8.469669410260394e-12,
-          "obj_rel_err": 2.5107010639065596e-16,
-          "objective": 1811.236540358547,
+          "max_row_viol": 4.547473508864641e-13,
+          "obj_rel_err": 2.5232545692261586e-14,
+          "objective": 1811.2365403585457,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 93.43
+          "time_ms": 104.55
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 1.1368683772161603e-13,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 2.6236826117824234e-14,
           "objective": 1811.2365403585475,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 21.73
+          "time_ms": 23.2
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 1.8189894035458565e-12,
-          "obj_rel_err": 5.021402127813119e-16,
+          "obj_rel_err": 2.573468590504291e-14,
           "objective": 1811.2365403585466,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 115.2
+          "time_ms": 94.35
         },
         "microlp": {
           "correct": true,
-          "max_bound_viol": 6.741530180808984e-8,
+          "max_bound_viol": 6.741530180808984e-08,
           "max_int_viol": 0.0,
-          "max_row_viol": 9.418553938328245e-8,
-          "obj_rel_err": 1.1707223311921814e-10,
+          "max_row_viol": 9.418553938328245e-08,
+          "obj_rel_err": 1.1709846994533902e-10,
           "objective": 1811.236540570593,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 717.89
+          "time_ms": 666.96
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 2.2728116291867762e-17,
           "max_int_viol": 0.0,
           "max_row_viol": 1.8474111129762605e-13,
-          "obj_rel_err": 6.276752659766399e-16,
+          "obj_rel_err": 2.560915085184758e-14,
           "objective": 1811.2365403585463,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 105.37
+          "time_ms": 98.0
         }
       },
       "sense": "minimize",
@@ -386,91 +446,105 @@
       "browser_ready": true,
       "constrs": 2262,
       "description": "Large sparse Netlib LP (9,799 vars, 2,262 rows).",
+      "expected_status": "optimal",
       "id": "netlib_80bau3b",
       "integers": 0,
       "kind": "LP",
-      "model_url": "data/models/netlib_80bau3b.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_80bau3b.mps.gz",
       "name": "80bau3b",
       "nonzeros": 21002,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 987224.1924090901,
+      "reference_obj": 987224.1924115,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 1.5383909337698958e-6,
+          "max_bound_viol": 5.684341886080802e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 3.1632709607265497e-6,
-          "obj_rel_err": 6.66776760061669e-8,
-          "objective": 987224.1265832753,
+          "max_row_viol": 1.3642420526593924e-12,
+          "obj_rel_err": 2.440982686952921e-12,
+          "objective": 987224.1924090902,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 128.63
+          "time_ms": 44.32
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 1.6331231837425203e-06,
+          "max_int_viol": 0.0,
+          "max_row_viol": 3.369890038129597e-06,
+          "obj_rel_err": 7.115190541005294e-08,
+          "objective": 987224.1221686177,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 130.09
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 7.389644451905042e-13,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 2.441100608821856e-12,
           "objective": 987224.1924090901,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 77.42
+          "time_ms": 71.21
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 3.09551734756778e-12,
+          "max_bound_viol": 9.605279282332668e-16,
           "max_int_viol": 0.0,
-          "max_row_viol": 5.4569682106375694e-12,
-          "obj_rel_err": 0.0,
+          "max_row_viol": 3.581135388230905e-12,
+          "obj_rel_err": 2.441100608821856e-12,
           "objective": 987224.1924090901,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 264.59
+          "time_ms": 224.97
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 1.5916157281026244e-12,
-          "obj_rel_err": 4.716874757408462e-16,
+          "obj_rel_err": 2.4415722962975955e-12,
           "objective": 987224.1924090897,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 58.91
+          "time_ms": 62.42
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 1.1368683772161603e-13,
           "max_int_viol": 0.0,
           "max_row_viol": 1.7053025658242404e-12,
-          "obj_rel_err": 5.896093446760579e-16,
+          "obj_rel_err": 2.4405109994771813e-12,
           "objective": 987224.1924090907,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 388.12
+          "time_ms": 295.95
         },
         "microlp": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 1.5916157281026244e-12,
-          "obj_rel_err": 1.1792186893521156e-16,
+          "obj_rel_err": 2.4412185306907905e-12,
           "objective": 987224.19240909,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 526.63
+          "time_ms": 500.97
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 4.805237735064919e-13,
           "max_int_viol": 0.0,
           "max_row_viol": 1.5916157281026244e-12,
-          "obj_rel_err": 2.358437378704231e-16,
+          "obj_rel_err": 2.440864765083986e-12,
           "objective": 987224.1924090903,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 173.55
+          "time_ms": 162.49
         }
       },
       "sense": "minimize",
@@ -478,61 +552,184 @@
       "vars": 9799
     },
     {
-      "browser_ready": false,
-      "constrs": 2030,
-      "description": "Notoriously challenging economic planning Netlib LP (4,883 vars, 2,030 rows).",
-      "id": "netlib_pilot87",
+      "browser_ready": true,
+      "constrs": 2171,
+      "description": "Challenging large Netlib LP (5,167 vars, 2,171 rows, 35k nonzeros).",
+      "expected_status": "optimal",
+      "id": "netlib_d2q06c",
       "integers": 0,
       "kind": "LP",
-      "model_url": null,
-      "name": "pilot87",
-      "nonzeros": 73152,
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_d2q06c.mps.gz",
+      "name": "d2q06c",
+      "nonzeros": 32417,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 301.7103473331107,
+      "reference_obj": 122784.21081446,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 1.1963887549626948e-8,
+          "max_bound_viol": 4.64783549253142e-12,
           "max_int_viol": 0.0,
-          "max_row_viol": 8.095634184118507e-9,
-          "obj_rel_err": 0.00004172989602640027,
-          "objective": 301.722937674535,
+          "max_row_viol": 2.3249187578720863e-10,
+          "obj_rel_err": 2.203689790091381e-12,
+          "objective": 122784.21081418943,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 4469.96
+          "time_ms": 316.19
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 2.8256730339307414e-07,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.5157970640066196e-07,
+          "obj_rel_err": 1.285016374975176e-08,
+          "objective": 122784.21239225722,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 246.53
         },
         "feasible": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 2.7483602466223578e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.0936673788819462e-10,
-          "obj_rel_err": 5.4637143257914545e-15,
-          "objective": 301.71034733310904,
+          "max_row_viol": 1.4915713109076023e-10,
+          "obj_rel_err": 2.204519403328481e-12,
+          "objective": 122784.21081418933,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 748.92
+          "time_ms": 456.36
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 1.01477729497926e-15,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.3136514098732732e-10,
-          "obj_rel_err": 3.582462452472976e-8,
-          "objective": 301.7103581417706,
+          "max_row_viol": 2.473825588822365e-10,
+          "obj_rel_err": 2.2038083062681096e-12,
+          "objective": 122784.21081418941,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1944.27
+          "time_ms": 478.92
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 4.19004209106788e-9,
-          "obj_rel_err": 0.0,
+          "max_row_viol": 2.7284841053187847e-10,
+          "obj_rel_err": 2.2040453386215667e-12,
+          "objective": 122784.21081418938,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 371.74
+        },
+        "lpsolve": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 8.179995347745717e-08,
+          "obj_rel_err": 2.21554140776424e-12,
+          "objective": 122784.21081418797,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 877.27
+        },
+        "microlp": {
+          "correct": true,
+          "max_bound_viol": 4.975007982520618e-08,
+          "max_int_viol": 0.0,
+          "max_row_viol": 8.23826233897762e-08,
+          "obj_rel_err": 2.8832615474531093e-12,
+          "objective": 122784.21081481403,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 2908.76
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 1.2732925824820995e-11,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.4010660126805305e-10,
+          "obj_rel_err": 2.204519403328481e-12,
+          "objective": 122784.21081418933,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1486.84
+        }
+      },
+      "sense": "minimize",
+      "suite": "lp",
+      "vars": 5167
+    },
+    {
+      "browser_ready": true,
+      "constrs": 2030,
+      "description": "Notoriously challenging economic planning Netlib LP (4,883 vars, 2,030 rows).",
+      "expected_status": "optimal",
+      "id": "netlib_pilot87",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_pilot87.mps.gz",
+      "name": "pilot87",
+      "nonzeros": 73152,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 301.71034733,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 9.094947017729282e-13,
+          "max_int_viol": 0.0,
+          "max_row_viol": 3.637978807091713e-12,
+          "obj_rel_err": 9.052582244861302e-07,
+          "objective": 301.7106204557733,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1527.4
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 1.2388394647581694e-08,
+          "max_int_viol": 0.0,
+          "max_row_viol": 8.190522832218249e-09,
+          "obj_rel_err": 3.147726800171519e-05,
+          "objective": 301.7198443474618,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 4771.79
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.4971474060487822e-10,
+          "obj_rel_err": 1.0306637661913902e-11,
+          "objective": 301.7103473331096,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 2920.14
+        },
+        "glpk": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 5.244460421494068e-11,
+          "obj_rel_err": 4.529430480364351e-10,
+          "objective": 301.7103474666576,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1984.84
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 4.19004209106788e-09,
+          "obj_rel_err": 1.0310217336817044e-11,
           "objective": 301.7103473331107,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1742.38
+          "time_ms": 1789.9
         },
         "lpsolve": {
           "status": "timeout"
@@ -542,22 +739,22 @@
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 3.637978807091713e-12,
-          "obj_rel_err": 9.420197113433543e-16,
+          "obj_rel_err": 1.030927531710569e-11,
           "objective": 301.7103473331104,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 10299.31
+          "time_ms": 9717.99
         },
         "scip": {
           "correct": true,
-          "max_bound_viol": 1.1102230246251565e-16,
+          "max_bound_viol": 3.375077994860476e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 6.521304385387339e-9,
-          "obj_rel_err": 5.55791629692579e-14,
-          "objective": 301.7103473330939,
+          "max_row_viol": 1.0913936421275139e-11,
+          "obj_rel_err": 1.0309463721047961e-11,
+          "objective": 301.71034733311046,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 3573.98
+          "time_ms": 3160.18
         }
       },
       "sense": "minimize",
@@ -565,86 +762,108 @@
       "vars": 4883
     },
     {
-      "browser_ready": false,
+      "browser_ready": true,
       "constrs": 3136,
-      "description": "Large structured Netlib LP (9,408 vars, 3,136 rows).",
+      "description": "Large structured Netlib LP (9,408 vars, 3,136 rows, 151k nonzeros).",
+      "expected_status": "optimal",
       "id": "netlib_maros_r7",
       "integers": 0,
       "kind": "LP",
-      "model_url": null,
+      "model_format": "mps_gz",
+      "model_url": "data/models/netlib_maros_r7.mps.gz",
       "name": "maros-r7",
       "nonzeros": 144848,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 1497185.1664796432,
+      "reference_obj": 1497185.166468,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 5.098272698932992e-8,
+          "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 3.637978807091713e-11,
-          "obj_rel_err": 1.061717943018788e-10,
-          "objective": 1497185.1663206844,
+          "max_row_viol": 1.8189894035458565e-11,
+          "obj_rel_err": 7.776545899143635e-12,
+          "objective": 1497185.166479643,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1903.77
+          "time_ms": 655.79
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 5.099714464335869e-06,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.9103830456733704e-11,
+          "obj_rel_err": 1.0630768402268986e-08,
+          "objective": 1497185.1505517713,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1737.66
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.3369572116062045e-9,
-          "obj_rel_err": 3.110245130217637e-16,
+          "max_row_viol": 3.3992364478763193e-10,
+          "obj_rel_err": 7.77701243591317e-12,
           "objective": 1497185.1664796437,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 279.29
+          "time_ms": 345.55
         },
         "glpk": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 4.674802767112851e-10,
-          "obj_rel_err": 0.0,
-          "objective": 1497185.1664796432,
+          "max_row_viol": 6.912159733474255e-11,
+          "obj_rel_err": 7.776856923656657e-12,
+          "objective": 1497185.1664796434,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1061.83
+          "time_ms": 767.0
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 1.6552803572267294e-10,
-          "obj_rel_err": 7.775612825544092e-16,
+          "obj_rel_err": 7.775923850117586e-12,
           "objective": 1497185.166479642,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 354.24
+          "time_ms": 353.54
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 7.110429578460753e-9,
-          "obj_rel_err": 2.0216593346414642e-15,
+          "max_row_viol": 7.110429578460753e-09,
+          "obj_rel_err": 7.778723070734803e-12,
           "objective": 1497185.1664796462,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1902.5
+          "time_ms": 1729.53
         },
         "microlp": {
-          "status": "timeout"
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.8189894035458565e-11,
+          "obj_rel_err": 7.776545899143635e-12,
+          "objective": 1497185.166479643,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 26098.07
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 3.2585489861958195e-11,
           "max_int_viol": 0.0,
           "max_row_viol": 1.8189894035458565e-11,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 7.776701411400147e-12,
           "objective": 1497185.1664796432,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 489.01
+          "time_ms": 450.46
         }
       },
       "sense": "minimize",
@@ -652,94 +871,108 @@
       "vars": 9408
     },
     {
-      "browser_ready": false,
+      "browser_ready": true,
       "constrs": 14694,
-      "description": "Large Kennington multi-commodity network LP (21,349 vars, 14,694 rows).",
+      "description": "Kennington multi-commodity network LP (21,349 vars, 14,694 rows).",
+      "expected_status": "optimal",
       "id": "kennington_ken11",
       "integers": 0,
       "kind": "LP",
-      "model_url": null,
+      "model_format": "mps_gz",
+      "model_url": "data/models/kennington_ken11.mps.gz",
       "name": "ken-11",
       "nonzeros": 49058,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": -6972382262.519994,
+      "reference_obj": -6972382262.9,
       "results": {
-        "clarabel": {
+        "cbc": {
           "correct": true,
-          "max_bound_viol": 1.231754254149564e-8,
+          "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.5084328452347854e-10,
-          "obj_rel_err": 5.2239119415047444e-11,
-          "objective": -6972382262.884225,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
+          "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 279.42
+          "time_ms": 63.64
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 1.2319659958848206e-08,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.5073146150195097e-10,
+          "obj_rel_err": 2.2621851362008705e-12,
+          "objective": -6972382262.884227,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 263.39
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
           "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 88.86
+          "time_ms": 118.3
         },
         "glpk": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
           "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1512.49
+          "time_ms": 1220.55
         },
         "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
           "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 91.22
+          "time_ms": 108.34
         },
         "lpsolve": {
           "correct": true,
           "max_bound_viol": 7.275957614183426e-12,
           "max_int_viol": 0.0,
           "max_row_viol": 2.9103830456733704e-11,
-          "obj_rel_err": 2.735576680965189e-16,
+          "obj_rel_err": 5.45013045484012e-11,
           "objective": -6972382262.519996,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 7390.49
+          "time_ms": 6470.23
         },
         "microlp": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
           "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 3661.97
+          "time_ms": 3504.49
         },
         "scip": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 5.450157810606928e-11,
           "objective": -6972382262.519994,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 344.68
+          "time_ms": 326.54
         }
       },
       "sense": "minimize",
@@ -748,19 +981,41 @@
     },
     {
       "browser_ready": true,
-      "constrs": 462,
-      "description": "15 nurses × 14 days × 3 shifts with coverage, rest, and shift-count limits (630 binary vars).",
-      "id": "mip_nurse_rostering",
-      "integers": 630,
-      "kind": "MIP",
-      "model_url": "data/models/mip_nurse_rostering.lp",
-      "name": "Nurse Rostering (15×14)",
-      "nonzeros": 2280,
+      "constrs": 9881,
+      "description": "Kennington patient distribution network LP (28,655 vars, 9,881 rows).",
+      "expected_status": "optimal",
+      "id": "kennington_pds06",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/kennington_pds06.mps.gz",
+      "name": "pds-06",
+      "nonzeros": 62524,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 671.0,
+      "reference_obj": 27761037600.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 27761037600.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 62.09
+        },
         "clarabel": {
-          "status": "unsupported"
+          "correct": true,
+          "max_bound_viol": 1.7937628413733364e-06,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.7937409495516476e-06,
+          "obj_rel_err": 2.557723501248895e-10,
+          "objective": 27761037592.899494,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 2542.59
         },
         "feasible": {
           "correct": true,
@@ -768,21 +1023,21 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "objective": 27761037600.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 5.9
+          "time_ms": 158.87
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 6.572520305780927e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
+          "max_row_viol": 4.774847184307873e-12,
           "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "objective": 27761037600.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 12.65
+          "time_ms": 453.56
         },
         "highs": {
           "correct": true,
@@ -790,21 +1045,21 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "objective": 27761037600.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 8.03
+          "time_ms": 130.88
         },
         "lpsolve": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 7.332801033044234e-12,
           "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "max_row_viol": 2.9103830456733704e-11,
+          "obj_rel_err": 1.3741191235679894e-16,
+          "objective": 27761037600.000004,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2.83
+          "time_ms": 1622.82
         },
         "microlp": {
           "correct": true,
@@ -812,10 +1067,10 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "objective": 27761037600.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2.19
+          "time_ms": 1291.87
         },
         "scip": {
           "correct": true,
@@ -823,440 +1078,43 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
-          "objective": 671.0,
+          "objective": 27761037600.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 9.21
+          "time_ms": 768.98
         }
       },
       "sense": "minimize",
-      "suite": "synth_mip",
-      "vars": 630
-    },
-    {
-      "browser_ready": true,
-      "constrs": 340,
-      "description": "Multi-item production planning with big-M setup binaries and shared capacity (160 binary + 320 continuous).",
-      "id": "mip_lot_sizing",
-      "integers": 160,
-      "kind": "MIP",
-      "model_url": "data/models/mip_lot_sizing.lp",
-      "name": "Capacitated Lot-Sizing (20×8)",
-      "nonzeros": 1112,
-      "quad_nonzeros": 0,
-      "reference_obj": 23928.14434166258,
-      "results": {
-        "clarabel": {
-          "status": "unsupported"
-        },
-        "feasible": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 23928.14434166258,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 226.96
-        },
-        "glpk": {
-          "status": "timeout"
-        },
-        "highs": {
-          "correct": true,
-          "max_bound_viol": 1.4210854715202004e-14,
-          "max_int_viol": 2.220446049250313e-16,
-          "max_row_viol": 7.105427357601002e-15,
-          "obj_rel_err": 0.0,
-          "objective": 23928.14434166258,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 1264.31
-        },
-        "lpsolve": {
-          "status": "timeout"
-        },
-        "microlp": {
-          "status": "timeout"
-        },
-        "scip": {
-          "correct": true,
-          "max_bound_viol": 7.434053372890048e-13,
-          "max_int_viol": 1.5765166949677223e-14,
-          "max_row_viol": 4.959265321634699e-13,
-          "obj_rel_err": 0.0,
-          "objective": 23928.14434166258,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 920.86
-        }
-      },
-      "sense": "minimize",
-      "suite": "synth_mip",
-      "vars": 480
-    },
-    {
-      "browser_ready": true,
-      "constrs": 710,
-      "description": "Weighted vertex packing on a 100-node random graph (~700 conflict edges, 100 binary vars).",
-      "id": "mip_independent_set",
-      "integers": 100,
-      "kind": "MIP",
-      "model_url": "data/models/mip_independent_set.lp",
-      "name": "Max Independent Set (100n)",
-      "nonzeros": 1420,
-      "quad_nonzeros": 0,
-      "reference_obj": 1379.0,
-      "results": {
-        "clarabel": {
-          "status": "unsupported"
-        },
-        "feasible": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1379.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 270.08
-        },
-        "glpk": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1379.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 5867.04
-        },
-        "highs": {
-          "correct": true,
-          "max_bound_viol": 4.1606718070852367e-11,
-          "max_int_viol": 4.661693253638077e-11,
-          "max_row_viol": 4.491318428279101e-11,
-          "obj_rel_err": 9.060321584920669e-13,
-          "objective": 1379.0000000012494,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 666.2
-        },
-        "lpsolve": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1379.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 7673.3
-        },
-        "microlp": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1379.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 3162.0
-        },
-        "scip": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1379.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 573.17
-        }
-      },
-      "sense": "maximize",
-      "suite": "synth_mip",
-      "vars": 100
-    },
-    {
-      "browser_ready": true,
-      "constrs": 30,
-      "description": "General-integer pattern selection with integer bounds 0..=20 and 30 demand rows.",
-      "id": "mip_cutting_stock",
-      "integers": 80,
-      "kind": "MIP",
-      "model_url": "data/models/mip_cutting_stock.lp",
-      "name": "Cutting Stock (80 gen-int)",
-      "nonzeros": 413,
-      "quad_nonzeros": 0,
-      "reference_obj": 836.0,
-      "results": {
-        "clarabel": {
-          "status": "unsupported"
-        },
-        "feasible": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 836.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 63.99
-        },
-        "glpk": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 836.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 674.23
-        },
-        "highs": {
-          "correct": true,
-          "max_bound_viol": 2.4308040960213954e-15,
-          "max_int_viol": 1.1546319456101628e-14,
-          "max_row_viol": 3.197442310920451e-14,
-          "obj_rel_err": 2.7197808067372255e-16,
-          "objective": 835.9999999999998,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 226.63
-        },
-        "lpsolve": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 836.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 1406.58
-        },
-        "microlp": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 836.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 722.61
-        },
-        "scip": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 836.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 941.1
-        }
-      },
-      "sense": "minimize",
-      "suite": "synth_mip",
-      "vars": 80
-    },
-    {
-      "browser_ready": true,
-      "constrs": 230,
-      "description": "30-node, 110-arc multicommodity network design with fixed arc opening costs.",
-      "id": "mip_network_design",
-      "integers": 110,
-      "kind": "MIP",
-      "model_url": "data/models/mip_network_design.lp",
-      "name": "Fixed-Charge Network Design",
-      "nonzeros": 1430,
-      "quad_nonzeros": 0,
-      "reference_obj": 1304.0,
-      "results": {
-        "clarabel": {
-          "status": "unsupported"
-        },
-        "feasible": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 6.4
-        },
-        "glpk": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 115.66
-        },
-        "highs": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 16.74
-        },
-        "lpsolve": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 7.105427357601002e-15,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 10.4
-        },
-        "microlp": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 40.19
-        },
-        "scip": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 1304.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 4.73
-        }
-      },
-      "sense": "minimize",
-      "suite": "synth_mip",
-      "vars": 550
-    },
-    {
-      "browser_ready": true,
-      "constrs": 10,
-      "description": "Dense 10-dimensional 0-1 knapsack with 150 binary items.",
-      "id": "mip_mknap_150",
-      "integers": 150,
-      "kind": "MIP",
-      "model_url": "data/models/mip_mknap_150.lp",
-      "name": "Multi-Knapsack (150×10)",
-      "nonzeros": 1500,
-      "quad_nonzeros": 0,
-      "reference_obj": 5281.0,
-      "results": {
-        "clarabel": {
-          "status": "unsupported"
-        },
-        "feasible": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 44.39
-        },
-        "glpk": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 73.72
-        },
-        "highs": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 6.173988479538001e-16,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 292.95
-        },
-        "lpsolve": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 1543.91
-        },
-        "microlp": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 160.84
-        },
-        "scip": {
-          "correct": true,
-          "max_bound_viol": 0.0,
-          "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 5281.0,
-          "residuals_ok": true,
-          "status": "optimal",
-          "time_ms": 540.03
-        }
-      },
-      "sense": "maximize",
-      "suite": "synth_mip",
-      "vars": 150
+      "suite": "lp",
+      "vars": 28655
     },
     {
       "browser_ready": true,
       "constrs": 18,
-      "description": "MIPLIB airline fleet assignment model (small general-integer MIP).",
+      "description": "MIPLIB airline fleet assignment model (general-integer MIP).",
+      "expected_status": "optimal",
       "id": "miplib_flugpl",
       "integers": 11,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_flugpl.lp",
       "name": "flugpl",
       "nonzeros": 46,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": 1201500.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 1.4210854715202004e-14,
+          "max_int_viol": 1.4210854715202004e-14,
+          "max_row_viol": 9.094947017729282e-13,
+          "obj_rel_err": 1.9378330724416949e-16,
+          "objective": 1201500.0000000002,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 15.45
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1264,12 +1122,12 @@
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.1600499167107046e-8,
+          "max_row_viol": 2.1600499167107046e-08,
           "obj_rel_err": 5.392989440605237e-13,
           "objective": 1201499.999999352,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 6.92
+          "time_ms": 5.22
         },
         "glpk": {
           "correct": true,
@@ -1280,7 +1138,7 @@
           "objective": 1201500.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 4.77
+          "time_ms": 1.84
         },
         "highs": {
           "correct": true,
@@ -1291,7 +1149,7 @@
           "objective": 1201500.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 27.23
+          "time_ms": 27.42
         },
         "lpsolve": {
           "correct": true,
@@ -1302,7 +1160,7 @@
           "objective": 1201500.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 77.54
+          "time_ms": 79.37
         },
         "microlp": {
           "correct": true,
@@ -1313,7 +1171,7 @@
           "objective": 1201500.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 22.1
+          "time_ms": 21.72
         },
         "scip": {
           "correct": true,
@@ -1324,7 +1182,7 @@
           "objective": 1201500.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 23.15
+          "time_ms": 22.35
         }
       },
       "sense": "minimize",
@@ -1333,17 +1191,217 @@
     },
     {
       "browser_ready": true,
+      "constrs": 34,
+      "description": "MIPLIB 2017 facility location MIP (48 vars, 34 rows).",
+      "expected_status": "optimal",
+      "id": "miplib_gr4x6",
+      "integers": 24,
+      "kind": "MIP",
+      "model_format": "lp",
+      "model_url": "data/models/miplib_gr4x6.lp",
+      "name": "gr4x6",
+      "nonzeros": 96,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 202.35,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 7.105427357601002e-15,
+          "obj_rel_err": 1.4045816372821354e-16,
+          "objective": 202.34999999999997,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 9.45
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.4045816372821354e-16,
+          "objective": 202.34999999999997,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 31.37
+        },
+        "glpk": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.4045816372821354e-16,
+          "objective": 202.34999999999997,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1.16
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.4045816372821354e-16,
+          "objective": 202.34999999999997,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 7.59
+        },
+        "lpsolve": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 3.552713678800501e-15,
+          "obj_rel_err": 0.0,
+          "objective": 202.35,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.96
+        },
+        "microlp": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.4045816372821354e-16,
+          "objective": 202.34999999999997,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1.49
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 4.440892098500625e-15,
+          "max_int_viol": 4.996003610813203e-16,
+          "max_row_viol": 4.829470157119429e-15,
+          "obj_rel_err": 0.0,
+          "objective": 202.35,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1.76
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 48
+    },
+    {
+      "browser_ready": true,
+      "constrs": 29,
+      "description": "MIPLIB fixed-charge network design MIP (188 vars, 29 rows).",
+      "expected_status": "optimal",
+      "id": "miplib_gt2",
+      "integers": 188,
+      "kind": "MIP",
+      "model_format": "lp",
+      "model_url": "data/models/miplib_gt2.lp",
+      "name": "gt2",
+      "nonzeros": 376,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 21166.0,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 4.440892098500626e-16,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.7187842800206525e-16,
+          "objective": 21165.999999999996,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 16.94
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 21166.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 36.73
+        },
+        "glpk": {
+          "status": "timeout"
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 21166.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 25.92
+        },
+        "lpsolve": {
+          "status": "timeout"
+        },
+        "microlp": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 21166.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 65.97
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 1.5987211554602254e-14,
+          "max_int_viol": 1.5987211554602254e-14,
+          "max_row_viol": 1.1546319456101628e-14,
+          "obj_rel_err": 1.7187842800206525e-16,
+          "objective": 21166.000000000004,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 13.56
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 188
+    },
+    {
+      "browser_ready": true,
       "constrs": 274,
       "description": "MIPLIB blending MIP with binary and general integer variables.",
+      "expected_status": "optimal",
       "id": "miplib_blend2",
       "integers": 264,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_blend2.lp",
       "name": "blend2",
       "nonzeros": 1409,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": 7.598985,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 2.220446049250313e-16,
+          "max_row_viol": 7.275957614183426e-12,
+          "obj_rel_err": 0.0,
+          "objective": 7.598985,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1433.58
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1356,7 +1414,7 @@
           "objective": 7.598985,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 94.34
+          "time_ms": 564.77
         },
         "glpk": {
           "correct": true,
@@ -1367,7 +1425,7 @@
           "objective": 7.598985,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 672.34
+          "time_ms": 565.1
         },
         "highs": {
           "correct": true,
@@ -1378,7 +1436,7 @@
           "objective": 7.598985000000001,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 879.38
+          "time_ms": 876.49
         },
         "lpsolve": {
           "status": "timeout"
@@ -1392,7 +1450,7 @@
           "objective": 7.598985,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1024.85
+          "time_ms": 952.12
         },
         "scip": {
           "correct": true,
@@ -1403,7 +1461,7 @@
           "objective": 7.598985,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 448.61
+          "time_ms": 441.4
         }
       },
       "sense": "minimize",
@@ -1414,15 +1472,29 @@
       "browser_ready": true,
       "constrs": 290,
       "description": "MIPLIB multi-commodity network design MIP.",
+      "expected_status": "optimal",
       "id": "miplib_dcmulti",
       "integers": 75,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_dcmulti.lp",
       "name": "dcmulti",
       "nonzeros": 1315,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": 188182.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 1.1102230246251565e-16,
+          "max_row_viol": 5.684341886080802e-14,
+          "obj_rel_err": 0.0,
+          "objective": 188182.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 362.43
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1431,22 +1503,22 @@
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
-          "objective": 188182.0,
+          "obj_rel_err": 2.3913020374048016e-05,
+          "objective": 188186.50000000003,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 251.11
+          "time_ms": 450.37
         },
         "glpk": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 1.4210854715202004e-14,
           "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
+          "max_row_viol": 5.684341886080802e-14,
           "obj_rel_err": 0.0,
           "objective": 188182.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 205.03
+          "time_ms": 184.86
         },
         "highs": {
           "correct": true,
@@ -1457,7 +1529,7 @@
           "objective": 188182.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 678.94
+          "time_ms": 823.54
         },
         "lpsolve": {
           "correct": true,
@@ -1468,7 +1540,7 @@
           "objective": 188182.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 740.25
+          "time_ms": 734.16
         },
         "microlp": {
           "correct": true,
@@ -1479,7 +1551,7 @@
           "objective": 188182.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 263.0
+          "time_ms": 263.03
         },
         "scip": {
           "correct": true,
@@ -1490,7 +1562,7 @@
           "objective": 188182.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1831.71
+          "time_ms": 1821.67
         }
       },
       "sense": "minimize",
@@ -1501,15 +1573,29 @@
       "browser_ready": true,
       "constrs": 133,
       "description": "Classic MIPLIB 0-1 MIP (201 binary variables).",
+      "expected_status": "optimal",
       "id": "miplib_p0201",
       "integers": 201,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_p0201.lp",
       "name": "p0201",
       "nonzeros": 1923,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": 7615.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 7615.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 609.87
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1522,7 +1608,7 @@
           "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 134.6
+          "time_ms": 292.67
         },
         "glpk": {
           "correct": true,
@@ -1533,18 +1619,18 @@
           "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 211.18
+          "time_ms": 184.97
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 3.552713678800501e-15,
-          "max_int_viol": 1.226796442210798e-13,
-          "max_row_viol": 2.4868995751603507e-13,
-          "obj_rel_err": 2.0303886973263008e-15,
-          "objective": 7614.9999999999845,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 701.59
+          "time_ms": 502.57
         },
         "lpsolve": {
           "correct": true,
@@ -1555,7 +1641,7 @@
           "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 199.26
+          "time_ms": 199.23
         },
         "microlp": {
           "correct": true,
@@ -1566,7 +1652,7 @@
           "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 601.05
+          "time_ms": 601.43
         },
         "scip": {
           "correct": true,
@@ -1577,7 +1663,7 @@
           "objective": 7615.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 308.65
+          "time_ms": 306.37
         }
       },
       "sense": "minimize",
@@ -1588,15 +1674,29 @@
       "browser_ready": true,
       "constrs": 101,
       "description": "MIPLIB fixed-charge telecommunications network design MIP.",
+      "expected_status": "optimal",
       "id": "miplib_khb05250",
       "integers": 24,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_khb05250.lp",
       "name": "khb05250",
       "nonzeros": 2700,
+      "official_ref": true,
       "quad_nonzeros": 0,
       "reference_obj": 106940226.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 1.1102230246251565e-16,
+          "max_row_viol": 9.094947017729282e-13,
+          "obj_rel_err": 0.0,
+          "objective": 106940226.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 58.59
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1609,7 +1709,7 @@
           "objective": 106940226.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 70.14
+          "time_ms": 201.22
         },
         "glpk": {
           "correct": true,
@@ -1620,7 +1720,7 @@
           "objective": 106940226.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 488.16
+          "time_ms": 591.83
         },
         "highs": {
           "correct": true,
@@ -1631,7 +1731,7 @@
           "objective": 106940226.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 111.99
+          "time_ms": 123.21
         },
         "lpsolve": {
           "correct": true,
@@ -1642,7 +1742,7 @@
           "objective": 106940225.99999997,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 659.16
+          "time_ms": 652.9
         },
         "microlp": {
           "correct": true,
@@ -1653,18 +1753,18 @@
           "objective": 106940226.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 246.45
+          "time_ms": 245.48
         },
         "scip": {
           "correct": true,
-          "max_bound_viol": 8.994471834000707e-12,
-          "max_int_viol": 1.5407439555097887e-33,
-          "max_row_viol": 1.0047518372857505e-13,
+          "max_bound_viol": 1.0902390101819039e-11,
+          "max_int_viol": 1.6608021836599025e-32,
+          "max_row_viol": 1.1546319456100012e-14,
           "obj_rel_err": 0.0,
           "objective": 106940226.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 322.29
+          "time_ms": 210.4
         }
       },
       "sense": "minimize",
@@ -1675,15 +1775,29 @@
       "browser_ready": true,
       "constrs": 363,
       "description": "MIPLIB fiber-optic telecom network capacity planning MIP.",
+      "expected_status": "optimal",
       "id": "miplib_fiber",
       "integers": 1254,
       "kind": "MIP",
+      "model_format": "lp",
       "model_url": "data/models/miplib_fiber.lp",
       "name": "fiber",
       "nonzeros": 2944,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 405935.17999999993,
+      "reference_obj": 405935.18,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 7.105427357601002e-15,
+          "obj_rel_err": 1.433915161368064e-16,
+          "objective": 405935.17999999993,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 246.14
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1691,26 +1805,34 @@
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "max_row_viol": 5.568118481846795e-07,
+          "obj_rel_err": 1.433915161368064e-16,
           "objective": 405935.17999999993,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 184.84
+          "time_ms": 537.88
         },
         "glpk": {
-          "status": "timeout"
-        },
-        "highs": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 1.433915161368064e-16,
           "objective": 405935.17999999993,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 558.36
+          "time_ms": 16448.78
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 3.552713678800501e-15,
+          "max_int_viol": 3.552713678800501e-15,
+          "max_row_viol": 3.552713678800501e-15,
+          "obj_rel_err": 1.433915161368064e-16,
+          "objective": 405935.17999999993,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 462.47
         },
         "lpsolve": {
           "status": "timeout"
@@ -1723,11 +1845,11 @@
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
-          "obj_rel_err": 0.0,
+          "obj_rel_err": 1.433915161368064e-16,
           "objective": 405935.17999999993,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 447.57
+          "time_ms": 446.6
         }
       },
       "sense": "minimize",
@@ -1736,17 +1858,23 @@
     },
     {
       "browser_ready": true,
-      "constrs": 479,
-      "description": "MIPLIB fixed-charge network flow MIP.",
-      "id": "miplib_aflow30a",
-      "integers": 421,
+      "constrs": 212,
+      "description": "MIPLIB combinatorial 0-1 MIP (260 vars, 212 rows) \u2014 strong branch-and-cut test.",
+      "expected_status": "optimal",
+      "id": "miplib_misc07",
+      "integers": 259,
       "kind": "MIP",
-      "model_url": "data/models/miplib_aflow30a.lp",
-      "name": "aflow30a",
-      "nonzeros": 2091,
+      "model_format": "lp",
+      "model_url": "data/models/miplib_misc07.lp",
+      "name": "misc07",
+      "nonzeros": 8619,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 1158.0,
+      "reference_obj": 2810.0,
       "results": {
+        "cbc": {
+          "status": "timeout"
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1756,24 +1884,162 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
+          "objective": 2810.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 4176.88
+        },
+        "glpk": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 2810.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 17020.38
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 4.218847493575595e-14,
+          "max_int_viol": 1.0458300891968975e-13,
+          "max_row_viol": 4.547473508864641e-13,
+          "obj_rel_err": 1.95816474936876e-14,
+          "objective": 2809.999999999945,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 24658.76
+        },
+        "lpsolve": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 2810.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 2875.09
+        },
+        "microlp": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 1.232595164407831e-32,
+          "max_row_viol": 1.232595164407831e-30,
+          "obj_rel_err": 0.0,
+          "objective": 2810.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 8725.26
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 2810.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 1413.94
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 260
+    },
+    {
+      "browser_ready": true,
+      "constrs": 27,
+      "description": "MIPLIB 2017 general-integer cutting-plane benchmark (30 general integers).",
+      "expected_status": "optimal",
+      "id": "miplib_gen_ip054",
+      "integers": 30,
+      "kind": "MIP",
+      "model_format": "lp",
+      "model_url": "data/models/miplib_gen_ip054.lp",
+      "name": "gen-ip054",
+      "nonzeros": 532,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 6840.96564179,
+      "results": {
+        "cbc": {
+          "status": "timeout"
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "status": "timeout"
+        },
+        "glpk": {
+          "status": "timeout"
+        },
+        "highs": {
+          "status": "timeout"
+        },
+        "lpsolve": {
+          "status": "timeout"
+        },
+        "microlp": {
+          "status": "timeout"
+        },
+        "scip": {
+          "status": "timeout"
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 30
+    },
+    {
+      "browser_ready": true,
+      "constrs": 479,
+      "description": "MIPLIB fixed-charge network flow MIP (842 vars, 479 rows).",
+      "expected_status": "optimal",
+      "id": "miplib_aflow30a",
+      "integers": 421,
+      "kind": "MIP",
+      "model_format": "lp",
+      "model_url": "data/models/miplib_aflow30a.lp",
+      "name": "aflow30a",
+      "nonzeros": 2091,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 1158.0,
+      "results": {
+        "cbc": {
+          "status": "timeout"
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 2.9191989954263292e-08,
+          "max_int_viol": 0.0,
+          "max_row_viol": 7.595121243042513e-08,
+          "obj_rel_err": 0.0,
           "objective": 1158.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2005.75
+          "time_ms": 25418.54
         },
         "glpk": {
           "status": "timeout"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 2.4424906541753444e-15,
-          "max_int_viol": 2.6645352591003757e-15,
-          "max_row_viol": 2.930988785010413e-14,
+          "max_bound_viol": 3.848462132150857e-13,
+          "max_int_viol": 2.353672812205332e-14,
+          "max_row_viol": 3.555716348909347e-13,
           "obj_rel_err": 1.963503242169534e-16,
           "objective": 1158.0000000000002,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 2924.36
+          "time_ms": 5159.33
         },
         "lpsolve": {
           "status": "timeout"
@@ -1790,7 +2056,7 @@
           "objective": 1158.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 13207.59
+          "time_ms": 13301.85
         }
       },
       "sense": "minimize",
@@ -1799,17 +2065,31 @@
     },
     {
       "browser_ready": true,
-      "constrs": 32,
-      "description": "MIPLIB airline crew scheduling set-partitioning MIP.",
-      "id": "miplib_eil33_2",
-      "integers": 4516,
+      "constrs": 426,
+      "description": "MIPLIB airline crew scheduling set-partitioning MIP (7,195 binary vars).",
+      "expected_status": "optimal",
+      "id": "miplib_air05",
+      "integers": 7195,
       "kind": "MIP",
-      "model_url": "data/models/miplib_eil33_2.lp",
-      "name": "eil33-2",
-      "nonzeros": 44243,
+      "model_format": "mps_gz",
+      "model_url": "data/models/miplib_air05.mps.gz",
+      "name": "air05",
+      "nonzeros": 52121,
+      "official_ref": true,
       "quad_nonzeros": 0,
-      "reference_obj": 934.007916,
+      "reference_obj": 26374.0,
       "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 26374.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 9953.31
+        },
         "clarabel": {
           "status": "unsupported"
         },
@@ -1819,10 +2099,132 @@
           "max_int_viol": 0.0,
           "max_row_viol": 0.0,
           "obj_rel_err": 0.0,
-          "objective": 934.007916,
+          "objective": 26374.0,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 13478.73
+          "time_ms": 10293.27
+        },
+        "glpk": {
+          "status": "timeout"
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 8.881784197001252e-16,
+          "max_int_viol": 8.881784197001252e-16,
+          "max_row_viol": 8.881784197001252e-16,
+          "obj_rel_err": 0.0,
+          "objective": 26374.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 7650.47
+        },
+        "lpsolve": {
+          "status": "timeout"
+        },
+        "microlp": {
+          "status": "timeout"
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 26374.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 26596.58
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 7195
+    },
+    {
+      "browser_ready": true,
+      "constrs": 1026,
+      "description": "MIPLIB 2017 benchmark instance (2,298 vars, 1,026 rows).",
+      "expected_status": "optimal",
+      "id": "miplib_binkar10_1",
+      "integers": 170,
+      "kind": "MIP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/miplib_binkar10_1.mps.gz",
+      "name": "binkar10_1",
+      "nonzeros": 4496,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 6742.1998835,
+      "results": {
+        "cbc": {
+          "status": "timeout"
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "status": "timeout"
+        },
+        "glpk": {
+          "status": "timeout"
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 5.74207348336131e-13,
+          "max_int_viol": 5.74207348336131e-13,
+          "max_row_viol": 9.992007221626409e-15,
+          "obj_rel_err": 2.0838896120964182e-08,
+          "objective": 6742.200024000003,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 15538.83
+        },
+        "lpsolve": {
+          "status": "timeout"
+        },
+        "microlp": {
+          "status": "timeout"
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 2.220446049250313e-16,
+          "max_int_viol": 2.220446049250313e-16,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 2.083889625586002e-08,
+          "objective": 6742.200024000004,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 16449.28
+        }
+      },
+      "sense": "minimize",
+      "suite": "miplib",
+      "vars": 2298
+    },
+    {
+      "browser_ready": true,
+      "constrs": 32,
+      "description": "MIPLIB 2017 airline crew scheduling set-partitioning MIP (4,516 binary vars).",
+      "expected_status": "optimal",
+      "id": "miplib_eil33_2",
+      "integers": 4516,
+      "kind": "MIP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/miplib_eil33_2.mps.gz",
+      "name": "eil33-2",
+      "nonzeros": 44243,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 934.007916,
+      "results": {
+        "cbc": {
+          "status": "timeout"
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "status": "timeout"
         },
         "glpk": {
           "status": "timeout"
@@ -1839,7 +2241,7 @@
           "objective": 934.007916,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 17215.96
+          "time_ms": 14756.53
         },
         "microlp": {
           "status": "timeout"
@@ -1855,16 +2257,22 @@
     {
       "browser_ready": true,
       "constrs": 50,
-      "description": "Maros-Meszaros small convex QP (100 vars, 50 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros small convex QP (100 vars, 50 rows).",
+      "expected_status": "optimal",
       "id": "qp_cvxqp1_s",
       "integers": 0,
       "kind": "QP",
+      "model_format": "lp",
       "model_url": "data/models/qp_cvxqp1_s.lp",
       "name": "CVXQP1_S",
       "nonzeros": 148,
+      "official_ref": false,
       "quad_nonzeros": 386,
       "reference_obj": 11590.71812003531,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
@@ -1874,7 +2282,7 @@
           "objective": 11590.718120544965,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.71
+          "time_ms": 0.7
         },
         "feasible": {
           "correct": true,
@@ -1885,21 +2293,21 @@
           "objective": 11590.71812003531,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.58
+          "time_ms": 0.5
         },
         "glpk": {
           "status": "unsupported"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 3.608224830031759e-16,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.007283228522283e-13,
-          "obj_rel_err": 5.250982485863225e-11,
-          "objective": 11590.718119426683,
+          "max_row_viol": 3.552713678800501e-15,
+          "obj_rel_err": 5.2502448913407694e-11,
+          "objective": 11590.718119426769,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 0.1
+          "time_ms": 0.83
         },
         "lpsolve": {
           "status": "unsupported"
@@ -1918,26 +2326,32 @@
     {
       "browser_ready": true,
       "constrs": 500,
-      "description": "Maros-Meszaros medium convex QP (1,000 vars, 500 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP (1,000 vars, 500 rows).",
+      "expected_status": "optimal",
       "id": "qp_cvxqp1_m",
       "integers": 0,
       "kind": "QP",
-      "model_url": "data/models/qp_cvxqp1_m.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_cvxqp1_m.mps.gz",
       "name": "CVXQP1_M",
       "nonzeros": 1498,
+      "official_ref": false,
       "quad_nonzeros": 3984,
       "reference_obj": 1087511.5699236295,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.373019031802869e-9,
-          "obj_rel_err": 1.2888048478194053e-9,
+          "max_row_viol": 1.373019031802869e-09,
+          "obj_rel_err": 1.2888048478194053e-09,
           "objective": 1087511.5713252197,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 37.44
+          "time_ms": 40.44
         },
         "feasible": {
           "correct": true,
@@ -1948,21 +2362,21 @@
           "objective": 1087511.5699236295,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 20.85
+          "time_ms": 18.18
         },
         "glpk": {
           "status": "unsupported"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 2.0000667788622195e-13,
+          "max_bound_viol": 1.731809140537166e-13,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.6005864128819667e-12,
-          "obj_rel_err": 2.3927471286923903e-9,
-          "objective": 1087511.5673214893,
+          "max_row_viol": 2.509992214072554e-12,
+          "obj_rel_err": 2.392745630028329e-09,
+          "objective": 1087511.567321491,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 50.0
+          "time_ms": 47.03
         },
         "lpsolve": {
           "status": "unsupported"
@@ -1981,16 +2395,22 @@
     {
       "browser_ready": true,
       "constrs": 250,
-      "description": "Maros-Meszaros medium convex QP (1,000 vars, 250 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP (1,000 vars, 250 rows).",
+      "expected_status": "optimal",
       "id": "qp_cvxqp2_m",
       "integers": 0,
       "kind": "QP",
-      "model_url": "data/models/qp_cvxqp2_m.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_cvxqp2_m.mps.gz",
       "name": "CVXQP2_M",
       "nonzeros": 749,
+      "official_ref": false,
       "quad_nonzeros": 3984,
       "reference_obj": 820155.4311292566,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
@@ -2000,7 +2420,7 @@
           "objective": 820155.4311292566,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 24.21
+          "time_ms": 26.88
         },
         "feasible": {
           "correct": true,
@@ -2011,21 +2431,90 @@
           "objective": 820155.4314211562,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 9.7
+          "time_ms": 10.23
         },
         "glpk": {
           "status": "unsupported"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 5.551115123125783e-16,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.007283228522283e-13,
-          "obj_rel_err": 1.384575890000756e-10,
-          "objective": 820155.4310156999,
+          "max_row_viol": 1.0658141036401503e-14,
+          "obj_rel_err": 1.384567373420795e-10,
+          "objective": 820155.4310157006,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 30.0
+          "time_ms": 25.38
+        },
+        "lpsolve": {
+          "status": "unsupported"
+        },
+        "microlp": {
+          "status": "unsupported"
+        },
+        "scip": {
+          "status": "unsupported"
+        }
+      },
+      "sense": "minimize",
+      "suite": "qp",
+      "vars": 1000
+    },
+    {
+      "browser_ready": true,
+      "constrs": 750,
+      "description": "Maros\u2013M\u00e9sz\u00e1ros constrained convex QP (1,000 vars, 750 rows).",
+      "expected_status": "optimal",
+      "id": "qp_cvxqp3_m",
+      "integers": 0,
+      "kind": "QP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_cvxqp3_m.mps.gz",
+      "name": "CVXQP3_M",
+      "nonzeros": 2247,
+      "official_ref": false,
+      "quad_nonzeros": 3984,
+      "reference_obj": 1362828.741659348,
+      "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.5411139031584753e-10,
+          "obj_rel_err": 5.0652410272052165e-11,
+          "objective": 1362828.7417283785,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 55.46
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.6645352591003757e-15,
+          "obj_rel_err": 0.0,
+          "objective": 1362828.741659348,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 26.24
+        },
+        "glpk": {
+          "status": "unsupported"
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 7.783811095674054e-11,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.7345236358323746e-11,
+          "obj_rel_err": 4.3565132079212714e-11,
+          "objective": 1362828.741599976,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 41.41
         },
         "lpsolve": {
           "status": "unsupported"
@@ -2044,16 +2533,22 @@
     {
       "browser_ready": true,
       "constrs": 2401,
-      "description": "Maros-Meszaros optimal control convex QP (2,597 vars, 2,401 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros optimal control convex QP (2,597 vars, 2,401 rows).",
+      "expected_status": "optimal",
       "id": "qp_cont_050",
       "integers": 0,
       "kind": "QP",
-      "model_url": "data/models/qp_cont_050.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_cont_050.mps.gz",
       "name": "CONT-050",
       "nonzeros": 12005,
+      "official_ref": false,
       "quad_nonzeros": 2597,
       "reference_obj": -4.563850904249408,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
@@ -2063,7 +2558,7 @@
           "objective": -4.563850904249408,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 39.71
+          "time_ms": 37.82
         },
         "feasible": {
           "correct": true,
@@ -2074,7 +2569,7 @@
           "objective": -4.563850904318395,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 24.11
+          "time_ms": 21.42
         },
         "glpk": {
           "status": "unsupported"
@@ -2083,12 +2578,12 @@
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 6.520006687327218e-10,
-          "obj_rel_err": 7.873952298608703e-9,
-          "objective": -4.563850868313864,
+          "max_row_viol": 6.518701065050259e-10,
+          "obj_rel_err": 7.873949768657639e-09,
+          "objective": -4.563850868313875,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 730.0
+          "time_ms": 666.46
         },
         "lpsolve": {
           "status": "unsupported"
@@ -2107,16 +2602,22 @@
     {
       "browser_ready": true,
       "constrs": 1000,
-      "description": "Maros-Meszaros 3D PDE-constrained convex QP (3,873 vars, 1,000 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros 3D PDE-constrained convex QP (3,873 vars, 1,000 rows).",
+      "expected_status": "optimal",
       "id": "qp_aug3dqp",
       "integers": 0,
       "kind": "QP",
-      "model_url": "data/models/qp_aug3dqp.lp",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_aug3dqp.mps.gz",
       "name": "AUG3DQP",
       "nonzeros": 6546,
+      "official_ref": false,
       "quad_nonzeros": 2673,
       "reference_obj": 675.2376720166665,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
@@ -2126,32 +2627,32 @@
           "objective": 675.2376720166665,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 22.09
+          "time_ms": 27.53
         },
         "feasible": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
           "max_row_viol": 2.6645352591003757e-15,
-          "obj_rel_err": 7.223264379756219e-9,
+          "obj_rel_err": 7.223264379756219e-09,
           "objective": 675.2376768940867,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 11.75
+          "time_ms": 10.98
         },
         "glpk": {
           "status": "unsupported"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 0.0,
+          "max_bound_viol": 3.922500118011847e-17,
           "max_int_viol": 0.0,
-          "max_row_viol": 2.0028423364237824e-13,
-          "obj_rel_err": 1.0984882930959429e-9,
-          "objective": 675.2376712749258,
+          "max_row_viol": 5.040412531798211e-14,
+          "obj_rel_err": 1.0984775176935686e-09,
+          "objective": 675.2376712749331,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 5770.0
+          "time_ms": 5131.39
         },
         "lpsolve": {
           "status": "unsupported"
@@ -2168,28 +2669,97 @@
       "vars": 3873
     },
     {
-      "browser_ready": false,
-      "constrs": 5000,
-      "description": "Maros-Meszaros large convex QP (10,000 vars, 5,000 rows).",
-      "id": "qp_cvxqp1_l",
+      "browser_ready": true,
+      "constrs": 700,
+      "description": "Maros\u2013M\u00e9sz\u00e1ros sparse convex QP (2,500 vars, 700 rows).",
+      "expected_status": "optimal",
+      "id": "qp_mosarqp1",
       "integers": 0,
       "kind": "QP",
-      "model_url": null,
-      "name": "CVXQP1_L",
-      "nonzeros": 14998,
-      "quad_nonzeros": 39984,
-      "reference_obj": 108704799.9603171,
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_mosarqp1.mps.gz",
+      "name": "MOSARQP1",
+      "nonzeros": 3422,
+      "official_ref": false,
+      "quad_nonzeros": 2545,
+      "reference_obj": -952.875440627895,
       "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
         "clarabel": {
           "correct": true,
           "max_bound_viol": 0.0,
           "max_int_viol": 0.0,
-          "max_row_viol": 1.4119088120878587e-9,
-          "obj_rel_err": 1.6603733546719855e-9,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": -952.875440627895,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 9.8
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 1.9015368309071046e-09,
+          "objective": -952.8754424398228,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 7.17
+        },
+        "glpk": {
+          "status": "unsupported"
+        },
+        "highs": {
+          "correct": false,
+          "error": "highs error",
+          "status": "error"
+        },
+        "lpsolve": {
+          "status": "unsupported"
+        },
+        "microlp": {
+          "status": "unsupported"
+        },
+        "scip": {
+          "status": "unsupported"
+        }
+      },
+      "sense": "minimize",
+      "suite": "qp",
+      "vars": 2500
+    },
+    {
+      "browser_ready": true,
+      "constrs": 5000,
+      "description": "Maros\u2013M\u00e9sz\u00e1ros large convex QP (10,000 vars, 5,000 rows).",
+      "expected_status": "optimal",
+      "id": "qp_cvxqp1_l",
+      "integers": 0,
+      "kind": "QP",
+      "model_format": "mps_gz",
+      "model_url": "data/models/qp_cvxqp1_l.mps.gz",
+      "name": "CVXQP1_L",
+      "nonzeros": 14998,
+      "official_ref": false,
+      "quad_nonzeros": 39984,
+      "reference_obj": 108704799.9603171,
+      "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.4119088120878587e-09,
+          "obj_rel_err": 1.6603733546719855e-09,
           "objective": 108704800.14080766,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 12518.85
+          "time_ms": 11690.43
         },
         "feasible": {
           "correct": true,
@@ -2200,21 +2770,21 @@
           "objective": 108704799.9603171,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 1052.65
+          "time_ms": 943.2
         },
         "glpk": {
           "status": "unsupported"
         },
         "highs": {
           "correct": true,
-          "max_bound_viol": 3.5685999988377404e-9,
+          "max_bound_viol": 3.56856334760014e-09,
           "max_int_viol": 0.0,
-          "max_row_viol": 3.568500162032251e-9,
-          "obj_rel_err": 4.144641453857795e-10,
-          "objective": 108704799.91526286,
+          "max_row_viol": 3.568556117272692e-09,
+          "obj_rel_err": 4.144674352852944e-10,
+          "objective": 108704799.9152625,
           "residuals_ok": true,
           "status": "optimal",
-          "time_ms": 8000.0
+          "time_ms": 7979.41
         },
         "lpsolve": {
           "status": "unsupported"
@@ -2229,10 +2799,413 @@
       "sense": "minimize",
       "suite": "qp",
       "vars": 10000
+    },
+    {
+      "browser_ready": true,
+      "constrs": 3,
+      "description": "Contradictory linear bounds (x+y+z >= 12, x+y <= 5, z <= 4). Expected: infeasible.",
+      "expected_status": "infeasible",
+      "id": "edge_infeas_lp_bounds",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_infeas_lp_bounds.lp",
+      "name": "Infeasible LP (Bounds)",
+      "nonzeros": 6,
+      "official_ref": false,
+      "quad_nonzeros": 0,
+      "reference_obj": null,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.16
+        },
+        "clarabel": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "feasible": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "glpk": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.01
+        },
+        "highs": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "lpsolve": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.01
+        },
+        "microlp": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "scip": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.06
+        }
+      },
+      "sense": "minimize",
+      "suite": "edge",
+      "vars": 3
+    },
+    {
+      "browser_ready": true,
+      "constrs": 3,
+      "description": "Individually feasible rows whose positive combination violates upper bound. Expected: infeasible.",
+      "expected_status": "infeasible",
+      "id": "edge_infeas_lp_farkas",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_infeas_lp_farkas.lp",
+      "name": "Infeasible LP (Farkas)",
+      "nonzeros": 12,
+      "official_ref": false,
+      "quad_nonzeros": 0,
+      "reference_obj": null,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.16
+        },
+        "clarabel": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.03
+        },
+        "feasible": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "glpk": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.01
+        },
+        "highs": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.04
+        },
+        "lpsolve": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.01
+        },
+        "microlp": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "scip": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.08
+        }
+      },
+      "sense": "minimize",
+      "suite": "edge",
+      "vars": 4
+    },
+    {
+      "browser_ready": true,
+      "constrs": 1,
+      "description": "LP relaxation is feasible (obj 2.5), but 2*sum(b_i) = 9 has no binary solution. Expected: infeasible.",
+      "expected_status": "infeasible",
+      "id": "edge_infeas_mip_parity",
+      "integers": 10,
+      "kind": "MIP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_infeas_mip_parity.lp",
+      "name": "Infeasible MIP (Parity)",
+      "nonzeros": 10,
+      "official_ref": false,
+      "quad_nonzeros": 0,
+      "reference_obj": null,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 10.05
+        },
+        "clarabel": {
+          "status": "unsupported"
+        },
+        "feasible": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.0
+        },
+        "glpk": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.41
+        },
+        "highs": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.04
+        },
+        "lpsolve": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.58
+        },
+        "microlp": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 1.69
+        },
+        "scip": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.05
+        }
+      },
+      "sense": "minimize",
+      "suite": "edge",
+      "vars": 10
+    },
+    {
+      "browser_ready": true,
+      "constrs": 2,
+      "description": "Feasible LP with unbounded maximization ray. Expected: unbounded.",
+      "expected_status": "unbounded",
+      "id": "edge_unbounded_lp",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_unbounded_lp.lp",
+      "name": "Unbounded LP",
+      "nonzeros": 5,
+      "official_ref": false,
+      "quad_nonzeros": 0,
+      "reference_obj": null,
+      "results": {
+        "cbc": {
+          "correct": false,
+          "status": "infeasible",
+          "time_ms": 0.15
+        },
+        "clarabel": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.02
+        },
+        "feasible": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.01
+        },
+        "glpk": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.01
+        },
+        "highs": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.05
+        },
+        "lpsolve": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.01
+        },
+        "microlp": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.02
+        },
+        "scip": {
+          "correct": true,
+          "status": "unbounded",
+          "time_ms": 0.05
+        }
+      },
+      "sense": "maximize",
+      "suite": "edge",
+      "vars": 3
+    },
+    {
+      "browser_ready": true,
+      "constrs": 4,
+      "description": "11-order-of-magnitude coefficient span (1e-5 to 1e+6) testing unscaled 1e-6 accuracy.",
+      "expected_status": "optimal",
+      "id": "edge_ill_cond_lp",
+      "integers": 0,
+      "kind": "LP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_ill_cond_lp.lp",
+      "name": "Ill-Conditioned LP (1e11 span)",
+      "nonzeros": 8,
+      "official_ref": true,
+      "quad_nonzeros": 0,
+      "reference_obj": 1002.0,
+      "results": {
+        "cbc": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 1.1368683772161603e-13,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.17
+        },
+        "clarabel": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.6271072783856653e-07,
+          "obj_rel_err": 8.682487312838051e-10,
+          "objective": 1002.0000008699852,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.03
+        },
+        "feasible": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.01
+        },
+        "glpk": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.01
+        },
+        "highs": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 2.2737367544323206e-13,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.05
+        },
+        "lpsolve": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 7.958078640513122e-13,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.01
+        },
+        "microlp": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.01
+        },
+        "scip": {
+          "correct": true,
+          "max_bound_viol": 0.0,
+          "max_int_viol": 0.0,
+          "max_row_viol": 0.0,
+          "obj_rel_err": 0.0,
+          "objective": 1002.0,
+          "residuals_ok": true,
+          "status": "optimal",
+          "time_ms": 0.14
+        }
+      },
+      "sense": "minimize",
+      "suite": "edge",
+      "vars": 4
+    },
+    {
+      "browser_ready": true,
+      "constrs": 2,
+      "description": "Strictly convex QP over an empty polytope (x+y >= 8, 2x+y <= 6, x,y >= 0). Expected: infeasible.",
+      "expected_status": "infeasible",
+      "id": "edge_infeas_qp",
+      "integers": 0,
+      "kind": "QP",
+      "model_format": "lp",
+      "model_url": "data/models/edge_infeas_qp.lp",
+      "name": "Infeasible Convex QP",
+      "nonzeros": 4,
+      "official_ref": false,
+      "quad_nonzeros": 3,
+      "reference_obj": null,
+      "results": {
+        "cbc": {
+          "status": "unsupported"
+        },
+        "clarabel": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "feasible": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.02
+        },
+        "glpk": {
+          "status": "unsupported"
+        },
+        "highs": {
+          "correct": true,
+          "status": "infeasible",
+          "time_ms": 0.04
+        },
+        "lpsolve": {
+          "status": "unsupported"
+        },
+        "microlp": {
+          "status": "unsupported"
+        },
+        "scip": {
+          "status": "unsupported"
+        }
+      },
+      "sense": "minimize",
+      "suite": "edge",
+      "vars": 2
     }
   ],
   "solvers": [
     {
+      "algo_note": "Dual simplex + IPM (LP/QP), B&C (MIP), pure Rust (#![forbid(unsafe_code)])",
       "id": "feasible",
       "lang": "Rust",
       "license": "MIT / Apache-2.0",
@@ -2250,6 +3223,7 @@
       "wasm": true
     },
     {
+      "algo_note": "Dual simplex / IPM (LP), active-set QP (qpm), B&C (MIP) via libhighs C API",
       "id": "highs",
       "lang": "C++",
       "license": "MIT",
@@ -2260,10 +3234,11 @@
         "MIP"
       ],
       "url": "https://highs.dev",
-      "version": "1.x / highs-js",
+      "version": "1.16.0",
       "wasm": true
     },
     {
+      "algo_note": "SoPlex LP + SCIP branch-cut-and-price via russcip (limits/gap=1e-4)",
       "id": "scip",
       "lang": "C / C++",
       "license": "Apache-2.0",
@@ -2277,32 +3252,21 @@
       "wasm": false
     },
     {
-      "id": "clarabel",
-      "lang": "Rust",
-      "license": "Apache-2.0",
-      "name": "Clarabel",
-      "supports": [
-        "LP",
-        "QP"
-      ],
-      "url": "https://clarabel.org",
-      "version": "0.11",
-      "wasm": true
-    },
-    {
-      "id": "microlp",
-      "lang": "Rust",
-      "license": "MIT",
-      "name": "microlp",
+      "algo_note": "Clp 1.17.11 LP + Cbc branch-and-cut via libCbc (ratio=1e-4)",
+      "id": "cbc",
+      "lang": "C++",
+      "license": "EPL-2.0",
+      "name": "COIN-OR CBC",
       "supports": [
         "LP",
         "MIP"
       ],
-      "url": "https://github.com/Specy/microlp",
-      "version": "0.7",
-      "wasm": true
+      "url": "https://github.com/coin-or/Cbc",
+      "version": "2.10.13",
+      "wasm": false
     },
     {
+      "algo_note": "Simplex + B&C via libglpk C API (presolve=on, mip_gap=1e-4)",
       "id": "glpk",
       "lang": "C",
       "license": "GPL-3.0",
@@ -2312,10 +3276,39 @@
         "MIP"
       ],
       "url": "https://www.gnu.org/software/glpk/",
-      "version": "5.0 / glpk.js",
+      "version": "5.0",
       "wasm": true
     },
     {
+      "algo_note": "Homogeneous self-dual conic interior-point method (tol_feas=1e-8)",
+      "id": "clarabel",
+      "lang": "Rust",
+      "license": "Apache-2.0",
+      "name": "Clarabel",
+      "supports": [
+        "LP",
+        "QP"
+      ],
+      "url": "https://clarabel.org",
+      "version": "0.11.1",
+      "wasm": true
+    },
+    {
+      "algo_note": "Revised simplex + branch-and-bound in pure Rust",
+      "id": "microlp",
+      "lang": "Rust",
+      "license": "MIT",
+      "name": "microlp",
+      "supports": [
+        "LP",
+        "MIP"
+      ],
+      "url": "https://github.com/Specy/microlp",
+      "version": "0.7.0",
+      "wasm": true
+    },
+    {
+      "algo_note": "Revised simplex + branch-and-bound via liblpsolve",
       "id": "lpsolve",
       "lang": "C",
       "license": "LGPL-2.1",
@@ -2331,25 +3324,27 @@
   ],
   "suites": [
     {
-      "id": "all",
-      "name": "All Problems"
-    },
-    {
       "id": "lp",
-      "name": "Netlib & Kennington LP"
-    },
-    {
-      "id": "synth_mip",
-      "name": "Structured MIP Families"
+      "name": "LP (Netlib & Kennington)"
     },
     {
       "id": "miplib",
-      "name": "MIPLIB"
+      "name": "MIP (MIPLIB 2017)"
     },
     {
       "id": "qp",
-      "name": "Maros–Mészáros Convex QP"
+      "name": "QP (Maros\u2013M\u00e9sz\u00e1ros)"
+    },
+    {
+      "id": "edge",
+      "name": "Edge Cases (Status & Numerics)"
+    },
+    {
+      "id": "all",
+      "name": "All Problems (Overview)"
     }
   ],
-  "timeout_secs": 20
+  "threads": 1,
+  "timeout_secs": 30,
+  "timing_method": "In-process solve-only wall clock (excludes model construction and file I/O; median of 3 runs for solves <= 250 ms)"
 }

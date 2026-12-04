@@ -47,9 +47,9 @@ fn handle_request(raw: &str) -> Result<Value, String> {
     let action = obj.get("action").and_then(Value::as_str).ok_or("missing 'action'")?;
     match action {
         "version" => Ok(json!({
-            "feasible": "0.3.3",
-            "microlp": "0.7",
-            "clarabel": "0.11"
+            "feasible": "0.3.3+",
+            "microlp": "0.7.0",
+            "clarabel": "0.11.1"
         })),
         "parse_info" => parse_info_action(obj),
         "solve" => solve_action(obj),
@@ -188,7 +188,7 @@ fn verify_primal(model: &Model, x: &[f64]) -> Value {
         max_row_viol = max_row_viol.max(viol(act[c.index()], l, u));
     }
 
-    let pass = max_bound_viol <= 1e-5 && max_row_viol <= 1e-5 && max_int_viol <= 1e-5 && computed_obj.is_finite();
+    let pass = max_bound_viol <= 1e-6 && max_row_viol <= 1e-6 && max_int_viol <= 1e-6 && computed_obj.is_finite();
     json!({
         "max_row_viol": json_num(max_row_viol),
         "max_bound_viol": json_num(max_bound_viol),

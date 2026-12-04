@@ -1,3 +1,5 @@
+/* @ts-self-types="./solver_arena_wasm.d.ts" */
+
 /**
  * @param {Uint8Array | number[]} bytes
  * @returns {string}

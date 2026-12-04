@@ -1,19 +1,20 @@
 // solver-arena frontend:
-// - Pre-computed multi-solver benchmark leaderboard (WASM + native-only solvers)
-// - Interactive Problem Explorer with independent unscaled residual tables
-// - Live parallel WebAssembly race across feasible, HiGHS, microlp, Clarabel, and GLPK
+// - Per-class apples-to-apples native benchmark leaderboards (8 solvers, solve-only, 1 thread)
+// - Full methodology & authorship disclosure view
+// - Interactive Problem Explorer with 1e-6 unscaled residual & status verification
+// - Live WebAssembly arena (feasible, HiGHS, microlp, Clarabel, GLPK) with Sequential (accurate) & Parallel modes
 
 import GLPK from './vendor/glpk/index.js';
 
 const WASM_SOLVERS = [
   { id: 'feasible', label: 'feasible', supports: ['LP', 'QP', 'MIP', 'MIQP'] },
-  { id: 'highs', label: 'HiGHS', supports: ['LP', 'QP', 'MIP'] },
+  { id: 'highs', label: 'HiGHS (highs-js)', supports: ['LP', 'MIP'] }, // highs-js LP parser does not support CPLEX QP blocks; HiGHS native supports QP
   { id: 'microlp', label: 'microlp', supports: ['LP', 'MIP'] },
   { id: 'clarabel', label: 'Clarabel', supports: ['LP', 'QP'] },
   { id: 'glpk', label: 'GLPK', supports: ['LP', 'MIP'] },
 ];
 
-const CUSTOM_STARTER_MODEL = `\\ Paste any CPLEX LP or MPS model (or upload .lp/.mps/.gz) and race all 5 WASM solvers!
+const CUSTOM_STARTER_MODEL = `\\ Paste any CPLEX LP or MPS model (or upload .lp/.mps/.gz) and run all 5 WASM solvers!
 Maximize
   profit: 10 x + 6 y + 4 z
 Subject To
@@ -23,13 +24,18 @@ Subject To
 End
 `;
 
+const EDITOR_PREVIEW_LIMIT = 250_000;
+
 let benchData = null;
-let activeSuite = 'all';
+let activeSuite = 'lp';
 let activeRuntime = 'all';
 let currentProblem = null;
 let originalModelText = CUSTOM_STARTER_MODEL;
+let fullModelText = CUSTOM_STARTER_MODEL;
+let editorTruncated = false;
 let activeWorkers = [];
 let activeGlpk = null;
+let runCancelled = false;
 let liveResults = new Map();
 let inspectedResult = null;
 let rustParserWorker = null;
@@ -43,8 +49,12 @@ const els = {
   views: document.querySelectorAll('.view'),
   themeToggle: document.getElementById('theme-toggle'),
   hwCard: document.getElementById('hw-card'),
+  openMethodologyBtn: document.getElementById('open-methodology-btn'),
   suitePills: document.getElementById('suite-pills'),
   runtimePills: document.querySelectorAll('[data-runtime]'),
+  subsetNotice: document.getElementById('subset-notice'),
+  lbTitle: document.getElementById('lb-title'),
+  lbSubtitle: document.getElementById('lb-subtitle'),
   lbBody: document.getElementById('leaderboard-body'),
   matrixHead: document.getElementById('matrix-head'),
   matrixBody: document.getElementById('matrix-body'),
@@ -57,6 +67,7 @@ const els = {
   wasmStatusPill: document.getElementById('wasm-status-pill'),
   solverChecks: document.getElementById('arena-solver-checks'),
   raceBtn: document.getElementById('race-btn'),
+  parallelMode: document.getElementById('parallel-mode'),
   exactBtn: document.getElementById('arena-exact-btn'),
   iisBtn: document.getElementById('arena-iis-btn'),
   stopRaceBtn: document.getElementById('stop-race-btn'),
@@ -67,10 +78,12 @@ const els = {
   varFilter: document.getElementById('var-filter'),
   showZeros: document.getElementById('show-zeros'),
   formatSelect: document.getElementById('format-select'),
+  editorNote: document.getElementById('editor-note'),
   fileUpload: document.getElementById('file-upload'),
   resetModelBtn: document.getElementById('reset-model-btn'),
   shareModelBtn: document.getElementById('share-model-btn'),
   editor: document.getElementById('model-editor'),
+  methodologyContent: document.getElementById('methodology-content'),
 };
 
 // Theme
@@ -97,6 +110,7 @@ function switchView(name) {
 }
 els.navTabs.forEach((t) => t.addEventListener('click', () => switchView(t.dataset.view)));
 els.backToLb.addEventListener('click', () => switchView('leaderboard'));
+els.openMethodologyBtn.addEventListener('click', () => switchView('methodology'));
 
 // Helpers
 function escapeHtml(s) {
@@ -130,7 +144,36 @@ function shiftedGeoMean(times, shift = 10.0) {
   return Math.exp(sum / times.length) - shift;
 }
 
-// Persistent Rust utility worker for parsing, exporting, and neutral verification
+function isResultVerified(r) {
+  return Boolean(r && r.correct === true && typeof r.time_ms === 'number');
+}
+
+function setEditorModel(text, format = 'auto') {
+  originalModelText = text;
+  fullModelText = text;
+  els.formatSelect.value = format;
+  if (text.length > EDITOR_PREVIEW_LIMIT) {
+    editorTruncated = true;
+    els.editor.value = text.slice(0, EDITOR_PREVIEW_LIMIT) + `\n\\ ... [preview truncated at 250 KB; full ${(text.length / 1024).toFixed(0)} KB model is loaded in memory for WASM solves]`;
+    els.editorNote.textContent = `Full ${(text.length / 1024).toFixed(0)} KB model loaded in memory (edit to override)`;
+  } else {
+    editorTruncated = false;
+    els.editor.value = text;
+    els.editorNote.textContent = '';
+  }
+}
+
+els.editor.addEventListener('input', () => {
+  editorTruncated = false;
+  fullModelText = els.editor.value;
+  els.editorNote.textContent = '';
+});
+
+function getActiveModelText() {
+  return editorTruncated ? fullModelText : els.editor.value;
+}
+
+// Persistent Rust utility worker for parsing, gzip decompression, exporting, and verification
 function ensureRustHelper() {
   if (rustParserReady) return rustParserReady;
   rustParserWorker = new Worker('./workers/rust-worker.js', { type: 'module' });
@@ -174,25 +217,37 @@ async function init() {
   }
 
   const wasmCount = benchData.solvers.filter((s) => s.wasm).length;
+  const nativeOnlyCount = benchData.solvers.length - wasmCount;
   els.metaPill.textContent = `${benchData.solvers.length} solvers · ${wasmCount} live in WASM · ${benchData.problems.length} problems`;
+  document.querySelector('[data-runtime="wasm"]').textContent = `WASM-Enabled (${wasmCount})`;
+  document.querySelector('[data-runtime="native"]').textContent = `Native-Only (${nativeOnlyCount})`;
+
   els.hwCard.innerHTML = `
-    <div><strong>Benchmark Host:</strong> ${escapeHtml(benchData.hardware)}</div>
-    <div><strong>Timeout:</strong> ${benchData.timeout_secs}s / solve · <strong>Date:</strong> ${escapeHtml(benchData.generated_at)}</div>
+    <div><strong>Host:</strong> ${escapeHtml(benchData.hardware)}</div>
+    <div><strong>Limits:</strong> ${benchData.threads || 1} thread · ${benchData.timeout_secs}s timeout · MIP gap ${benchData.mip_rel_gap || '1e-4'}</div>
+    <div><strong>Verifier:</strong> unscaled ${benchData.feas_tol || '1e-6'} · obj rel ${benchData.obj_rel_tol || '1e-4'} · ${escapeHtml(benchData.generated_at)}</div>
   `;
+
+  if (!benchData.suites.some((s) => s.id === activeSuite)) {
+    activeSuite = benchData.suites[0]?.id || 'all';
+  }
 
   renderSuitePills();
   renderProblemSelect();
   renderLeaderboard();
   renderMatrix();
+  renderMethodology();
 
-  // Check URL hash (#p=<id> or #m=<base64>)
+  // Check URL hash (#p=<id> or #m=<base64> or #methodology)
   const hash = window.location.hash;
-  if (hash.startsWith('#m=')) {
+  if (hash === '#methodology') {
+    switchView('methodology');
+  } else if (hash.startsWith('#m=')) {
     switchView('custom');
     try {
       const b64 = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      els.editor.value = new TextDecoder().decode(bytes);
+      setEditorModel(new TextDecoder().decode(bytes), 'auto');
     } catch (_) {}
   } else if (hash.startsWith('#p=')) {
     const id = hash.slice(3);
@@ -200,7 +255,6 @@ async function init() {
       await openProblem(id);
     }
   } else if (benchData.problems.length > 0) {
-    // Pre-populate explorer with first problem in background
     currentProblem = benchData.problems[0];
     els.problemSelect.value = currentProblem.id;
   }
@@ -209,9 +263,12 @@ async function init() {
 function renderSuitePills() {
   els.suitePills.innerHTML = '';
   for (const s of benchData.suites) {
+    const count = s.id === 'all'
+      ? benchData.problems.length
+      : benchData.problems.filter((p) => p.suite === s.id).length;
     const btn = document.createElement('button');
     btn.className = `filter-pill${s.id === activeSuite ? ' active' : ''}`;
-    btn.textContent = s.name;
+    btn.textContent = `${s.name} (${count})`;
     btn.addEventListener('click', () => {
       activeSuite = s.id;
       renderSuitePills();
@@ -237,27 +294,39 @@ function filteredProblems() {
     : benchData.problems.filter((p) => p.suite === activeSuite);
 }
 
-function filteredSolvers() {
+function filteredSolvers(problems = filteredProblems()) {
   return benchData.solvers.filter((s) => {
-    if (activeRuntime === 'wasm') return s.wasm;
-    if (activeRuntime === 'native') return !s.wasm;
+    if (activeRuntime === 'wasm' && !s.wasm) return false;
+    if (activeRuntime === 'native' && s.wasm) return false;
+    // In per-category suites, only show solvers that support at least one problem in that suite
+    if (activeSuite !== 'all') {
+      return problems.some((p) => p.results[s.id] && p.results[s.id].status !== 'unsupported');
+    }
     return true;
   });
 }
 
 function renderLeaderboard() {
   const problems = filteredProblems();
-  const solvers = filteredSolvers();
+  const solvers = filteredSolvers(problems);
   const timeoutMs = benchData.timeout_secs * 1000;
+  const isOverview = activeSuite === 'all';
+  const suiteMeta = benchData.suites.find((s) => s.id === activeSuite);
 
-  // Determine per-problem fastest verified solver
+  els.subsetNotice.hidden = !isOverview;
+  els.lbTitle.textContent = `Solver Rankings — ${suiteMeta ? suiteMeta.name : 'All Problems'}`;
+  els.lbSubtitle.textContent = isOverview
+    ? `Overview across mixed subsets · sorted by total verified solves, then shifted geo-mean (${benchData.timeout_secs}s penalty)`
+    : `Apples-to-apples on ${problems.length} problems · ranked by verified solves, then solve-only shifted geo-mean (10 ms shift, ${benchData.timeout_secs}s penalty)`;
+
+  // Per-problem fastest verified solver
   const winners = new Map();
   for (const p of problems) {
     let bestId = null;
     let bestT = Infinity;
     for (const s of solvers) {
       const r = p.results[s.id];
-      if (r && r.status === 'optimal' && r.correct && r.time_ms < bestT) {
+      if (isResultVerified(r) && r.time_ms < bestT) {
         bestT = r.time_ms;
         bestId = s.id;
       }
@@ -267,7 +336,7 @@ function renderLeaderboard() {
 
   const rows = solvers.map((s) => {
     let applicable = 0;
-    let solved = 0;
+    let attemptedNonTimeout = 0;
     let verified = 0;
     let wins = 0;
     const times = [];
@@ -276,26 +345,22 @@ function renderLeaderboard() {
       const r = p.results[s.id];
       if (!r || r.status === 'unsupported') continue;
       applicable++;
-      if (r.status === 'optimal') {
-        solved++;
-        if (r.correct) {
-          verified++;
-          times.push(r.time_ms);
-          if (winners.get(p.id) === s.id) wins++;
-        } else {
-          times.push(timeoutMs);
-        }
+      if (r.status !== 'timeout') attemptedNonTimeout++;
+      if (isResultVerified(r)) {
+        verified++;
+        times.push(r.time_ms);
+        if (winners.get(p.id) === s.id) wins++;
       } else {
         times.push(timeoutMs);
       }
     }
     const sgm = applicable > 0 ? shiftedGeoMean(times, 10.0) : null;
-    const rate = applicable > 0 ? verified / applicable : -1;
-    return { solver: s, applicable, solved, verified, wins, sgm, rate };
+    return { solver: s, applicable, attemptedNonTimeout, verified, wins, sgm };
   });
 
+  // Sort by total verified solves (fair both per-suite where applicable is identical AND in Overview where skipping MIPs should not elevate rank), then SGM
   rows.sort((a, b) => {
-    if (b.rate !== a.rate) return b.rate - a.rate;
+    if (b.verified !== a.verified) return b.verified - a.verified;
     return (a.sgm ?? Infinity) - (b.sgm ?? Infinity);
   });
 
@@ -305,16 +370,16 @@ function renderLeaderboard() {
       ? '<span class="pill pill-wasm">WASM + Native</span>'
       : '<span class="pill">Native Only</span>';
     const caps = s.supports.map((c) => `<span class="cap-tag">${escapeHtml(c)}</span>`).join('');
-    const corrPill = r.solved === 0
+    const corrPill = r.attemptedNonTimeout === 0
       ? '<span class="muted">—</span>'
-      : r.verified === r.solved
-        ? `<span class="pill pill-ok">✓ ${r.verified}/${r.solved}</span>`
-        : `<span class="pill pill-err">${r.verified}/${r.solved}</span>`;
+      : r.verified === r.attemptedNonTimeout
+        ? `<span class="pill pill-ok">✓ ${r.verified}/${r.attemptedNonTimeout}</span>`
+        : `<span class="pill pill-err">${r.verified}/${r.attemptedNonTimeout}</span>`;
     const solvedStr = r.applicable > 0 ? `${r.verified} / ${r.applicable}` : '—';
     return `
       <tr>
         <td class="rank-num ${idx === 0 ? 'rank-1' : ''}">#${idx + 1}</td>
-        <td>
+        <td title="${escapeHtml(s.algo_note || '')}">
           <a class="solver-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
           <span class="muted"> ${escapeHtml(s.version)} · ${escapeHtml(s.lang)} · ${escapeHtml(s.license)}</span>
         </td>
@@ -331,7 +396,7 @@ function renderLeaderboard() {
 
 function renderMatrix() {
   const problems = filteredProblems();
-  const solvers = filteredSolvers();
+  const solvers = filteredSolvers(problems);
 
   els.matrixHead.innerHTML = `
     <tr>
@@ -347,21 +412,29 @@ function renderMatrix() {
     let bestT = Infinity;
     for (const s of solvers) {
       const r = p.results[s.id];
-      if (r && r.status === 'optimal' && r.correct && r.time_ms < bestT) bestT = r.time_ms;
+      if (isResultVerified(r) && r.time_ms < bestT) bestT = r.time_ms;
     }
     const cells = solvers.map((s) => {
       const r = p.results[s.id];
       if (!r || r.status === 'unsupported') return '<td class="num cell-na">—</td>';
       if (r.status === 'timeout') return `<td class="num cell-timeout">&gt;${benchData.timeout_secs}s</td>`;
-      if (r.status !== 'optimal') return `<td class="num cell-err">${escapeHtml(r.status)}</td>`;
-      if (!r.correct) return `<td class="num cell-err" title="Residual or objective mismatch">${fmtMs(r.time_ms)} ✗</td>`;
+      if (r.status === 'error') return `<td class="num cell-err" title="${escapeHtml(r.error || '')}">err</td>`;
+      if (!r.correct) {
+        const lbl = r.time_ms != null ? `${fmtMs(r.time_ms)} ✗` : `${r.status} ✗`;
+        return `<td class="num cell-err" title="Failed verification (got ${escapeHtml(r.status)}, expected ${escapeHtml(p.expected_status || 'optimal')})">${escapeHtml(lbl)}</td>`;
+      }
       const isBest = Math.abs(r.time_ms - bestT) < 1e-6;
-      return `<td class="num ${isBest ? 'cell-best' : ''}">${fmtMs(r.time_ms)}</td>`;
+      const suffix = p.expected_status && p.expected_status !== 'optimal' ? ` (${p.expected_status.slice(0, 3)})` : '';
+      return `<td class="num ${isBest ? 'cell-best' : ''}">${fmtMs(r.time_ms)}${suffix}</td>`;
     }).join('');
+
+    const expTag = p.expected_status && p.expected_status !== 'optimal'
+      ? ` <span class="pill pill-warn">${escapeHtml(p.expected_status)}</span>`
+      : '';
 
     return `
       <tr class="clickable" data-pid="${escapeHtml(p.id)}">
-        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td><strong>${escapeHtml(p.name)}</strong>${expTag}</td>
         <td><span class="cap-tag">${escapeHtml(p.kind)}</span></td>
         <td class="num muted">${p.vars.toLocaleString()}v × ${p.constrs.toLocaleString()}r</td>
         ${cells}
@@ -373,6 +446,87 @@ function renderMatrix() {
   els.matrixBody.querySelectorAll('tr[data-pid]').forEach((tr) => {
     tr.addEventListener('click', () => openProblem(tr.dataset.pid));
   });
+}
+
+function renderMethodology() {
+  const d = benchData;
+  const solverRows = d.solvers.map((s) => `
+    <tr>
+      <td><a class="solver-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a></td>
+      <td class="mono">${escapeHtml(s.version)}</td>
+      <td>${escapeHtml(s.lang)}</td>
+      <td>${escapeHtml(s.license)}</td>
+      <td>${s.wasm ? '<span class="pill pill-wasm">WASM + Native</span>' : '<span class="pill">Native</span>'}</td>
+      <td style="white-space:normal">${escapeHtml(s.algo_note || '')}</td>
+    </tr>
+  `).join('');
+
+  els.methodologyContent.innerHTML = `
+    <div class="method-card">
+      <h3>Authorship Disclosure</h3>
+      <p>
+        <strong>solver-arena</strong> is created and maintained by the author of
+        <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>.
+        Because author-run benchmarks rightly draw skepticism, every benchmark harness file
+        (<code>bench/src/main.rs</code>, <code>bench/c_shims.c</code>), model file, and verifier is published openly at
+        <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">github.com/cgaray/solver-arena</a>.
+        We deliberately exclude synthetic author-crafted MIPs from the leaderboard and instead run established public Netlib, Kennington, MIPLIB 2017, and Maros–Mészáros instances plus explicit edge cases.
+      </p>
+    </div>
+
+    <div class="method-card">
+      <h3>Standardized Native Execution</h3>
+      <ul>
+        <li><strong>Host:</strong> <code>${escapeHtml(d.hardware)}</code></li>
+        <li><strong>Toolchain:</strong> <code>${escapeHtml(d.compiler || 'rustc release')}</code></li>
+        <li><strong>Threads:</strong> <code>${d.threads || 1}</code> thread per solver (strictly sequential execution across solvers to avoid cache/thermal contention)</li>
+        <li><strong>MIP Relative Gap:</strong> <code>${d.mip_rel_gap || 1e-4}</code> (0.01%) applied uniformly to feasible, HiGHS, SCIP, CBC, and GLPK</li>
+        <li><strong>Time Limit:</strong> <code>${d.timeout_secs}s</code> per solve (soft solver limit + hard process watchdog)</li>
+        <li><strong>Timing:</strong> ${escapeHtml(d.timing_method || 'Solve-only wall-clock timing')}</li>
+      </ul>
+    </div>
+
+    <div class="method-card">
+      <h3>Verification &amp; Scoring Criteria</h3>
+      <ul>
+        <li><strong>Unscaled feasibility:</strong> Every returned primal vector <code>x</code> is evaluated against the original unscaled model for row violation, variable bound violation, and integrality violation. Passing requires <code>max viol ≤ ${d.feas_tol || '1e-6'}</code>.</li>
+        <li><strong>Objective agreement:</strong> Computed unscaled objective must agree within <code>${d.obj_rel_tol || '1e-4'}</code> relative error of official MIPLIB 2017 (<code>miplib2017-v31.solu</code>) / analytical references (or median verified consensus where no official target is bundled).</li>
+        <li><strong>Status accuracy:</strong> Infeasible and unbounded edge cases require exact status agreement.</li>
+        <li><strong>Shifted Geometric Mean (SGM):</strong> <code>exp(mean(ln(t_i + 10 ms))) - 10 ms</code>, penalizing timeouts and failed checks at <code>${d.timeout_secs}s</code>.</li>
+      </ul>
+    </div>
+
+    <div class="method-card">
+      <h3>Known Caveats &amp; Browser WASM Notes</h3>
+      <ul>
+        <li><strong>Algorithmic differences on QP:</strong> HiGHS defaults to an active-set QP solver (<code>qpm</code>), whereas Clarabel and feasible use interior-point methods (IPM), which behave very differently on large sparse convex QPs.</li>
+        <li><strong>HiGHS WASM (<code>highs-js</code>):</strong> While native HiGHS 1.16.0 supports QPs, the Emscripten <code>highs-js</code> browser build's CPLEX LP parser does not support quadratic <code>[ ... ] / 2</code> blocks and is therefore disabled on QP instances in the browser arena.</li>
+        <li><strong>Browser serialization:</strong> In the live WASM arena, Rust solvers (<code>feasible</code>, <code>microlp</code>, <code>clarabel</code>) parse directly inside Rust WASM, while <code>highs-js</code> parses an exported CPLEX LP string and <code>glpk.js</code> consumes a JSON structure. Use <strong>Sequential mode</strong> (default) for contention-free browser timings.</li>
+        <li><strong>Verifier note:</strong> The independent unscaled residual check runs inside the shared Rust WASM module (<code>wasm/src/lib.rs</code>) without invoking any solver code — only sparse matrix-vector evaluation <code>A·x</code> and bound/integrality checks.</li>
+      </ul>
+    </div>
+
+    <div class="method-card full">
+      <h3>Solvers, Versions &amp; Configurations</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Solver</th><th>Version</th><th>Language</th><th>License</th><th>Runtime</th><th>Algorithm &amp; Binding Notes</th></tr>
+          </thead>
+          <tbody>${solverRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="method-card full">
+      <h3>Reproduce Locally</h3>
+      <pre>git clone https://github.com/cgaray/solver-arena
+cd solver-arena
+# Requires system libhighs, libglpk, libCbc (e.g. brew install highs glpk cbc)
+# and Netlib/Kennington/MIPLIB/QP MPS files in $BENCH_DATA_DIR
+BENCH_DATA_DIR=/path/to/bench/data cargo run --release --manifest-path bench/Cargo.toml</pre>
+    </div>
+  `;
 }
 
 // ---------- Problem Explorer & Live WASM Arena ----------
@@ -398,9 +552,14 @@ async function openProblem(id) {
   els.problemBadges.innerHTML = `
     <span class="pill pill-wasm">${escapeHtml(p.kind)}</span>
     <span class="pill">${escapeHtml(p.sense)}</span>
+    ${p.expected_status && p.expected_status !== 'optimal' ? `<span class="pill pill-warn">expected: ${escapeHtml(p.expected_status)}</span>` : ''}
     ${p.integers > 0 ? `<span class="pill">${p.integers} integer</span>` : ''}
     ${p.quad_nonzeros > 0 ? `<span class="pill">${p.quad_nonzeros} quad nnz</span>` : ''}
   `;
+
+  const refLabel = p.expected_status && p.expected_status !== 'optimal'
+    ? escapeHtml(p.expected_status)
+    : `${fmtObj(p.reference_obj)}${p.official_ref ? ' (official)' : ''}`;
 
   els.problemDescCard.innerHTML = `
     <div>
@@ -411,7 +570,7 @@ async function openProblem(id) {
       <div class="stat-item">Vars <strong>${p.vars.toLocaleString()}</strong></div>
       <div class="stat-item">Constrs <strong>${p.constrs.toLocaleString()}</strong></div>
       <div class="stat-item">Nonzeros <strong>${p.nonzeros.toLocaleString()}</strong></div>
-      <div class="stat-item">Ref Obj <strong>${fmtObj(p.reference_obj)}</strong></div>
+      <div class="stat-item">Reference <strong>${refLabel}</strong></div>
     </div>
   `;
 
@@ -421,17 +580,20 @@ async function openProblem(id) {
 
   if (p.model_url) {
     els.editor.value = 'Loading model…';
+    els.editorNote.textContent = '';
     try {
       const r = await fetch(`./${p.model_url}`);
-      originalModelText = await r.text();
-      els.editor.value = originalModelText;
-      els.formatSelect.value = 'lp';
+      if (p.model_format === 'mps_gz' || p.model_url.endsWith('.gz')) {
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const { result } = await callRustHelper('decompress_gz', bytes);
+        if (!result.ok) throw new Error(result.error);
+        setEditorModel(result.text, 'auto');
+      } else {
+        setEditorModel(await r.text(), 'lp');
+      }
     } catch (err) {
-      els.editor.value = `\\ Failed to load ${p.model_url}: ${err}`;
+      setEditorModel(`\\ Failed to load ${p.model_url}: ${err}`, 'auto');
     }
-  } else {
-    originalModelText = `\\ This instance (${p.name}) exceeds the 600 KB browser preload cap.\n\\ You can paste or drag-and-drop your own .lp/.mps/.gz model here to race all 5 WASM solvers.\n`;
-    els.editor.value = originalModelText;
   }
 }
 
@@ -442,17 +604,15 @@ function openCustomMode() {
   els.problemDescCard.innerHTML = `
     <div>
       <h3>Custom Model Arena</h3>
-      <p>Edit the CPLEX LP or MPS model below (or upload <code>.lp</code>, <code>.mps</code>, <code>.lp.gz</code>, <code>.mps.gz</code>) and race all 5 WebAssembly solvers live in parallel Web Workers.</p>
+      <p>Edit the CPLEX LP or MPS model below (or upload <code>.lp</code>, <code>.mps</code>, <code>.lp.gz</code>, <code>.mps.gz</code>) and benchmark up to 5 WebAssembly solvers live in your browser.</p>
     </div>
   `;
   els.nativeBars.innerHTML = '<div class="muted">Pre-computed native benchmarks are shown for suite problems. Select any problem in the Leaderboard or dropdown above to view native rankings.</div>';
-  els.nativeBody.innerHTML = '<tr><td colspan="7" class="empty-cell">Custom model — run the live WebAssembly race on the right.</td></tr>';
+  els.nativeBody.innerHTML = '<tr><td colspan="7" class="empty-cell">Custom model — run the live WebAssembly arena on the right.</td></tr>';
   renderWasmCheckboxes('LP');
   resetLiveTable();
-  if (!els.editor.value.trim() || els.editor.value.startsWith('\\ This instance')) {
-    originalModelText = CUSTOM_STARTER_MODEL;
-    els.editor.value = CUSTOM_STARTER_MODEL;
-    els.formatSelect.value = 'auto';
+  if (!getActiveModelText().trim()) {
+    setEditorModel(CUSTOM_STARTER_MODEL, 'auto');
   }
 }
 
@@ -461,25 +621,25 @@ function renderNativeComparison(p) {
   let bestT = Infinity;
   for (const s of benchData.solvers) {
     const r = p.results[s.id];
-    if (r && r.status === 'optimal' && r.correct && r.time_ms < bestT) bestT = r.time_ms;
+    if (isResultVerified(r) && r.time_ms < bestT) bestT = r.time_ms;
   }
 
   const barItems = benchData.solvers
     .map((s) => ({ s, r: p.results[s.id] }))
     .filter(({ r }) => r && r.status !== 'unsupported')
     .sort((a, b) => {
-      const ta = a.r.status === 'optimal' && a.r.correct ? a.r.time_ms : timeoutMs * 2;
-      const tb = b.r.status === 'optimal' && b.r.correct ? b.r.time_ms : timeoutMs * 2;
+      const ta = isResultVerified(a.r) ? a.r.time_ms : timeoutMs * 2;
+      const tb = isResultVerified(b.r) ? b.r.time_ms : timeoutMs * 2;
       return ta - tb;
     });
 
   const maxLog = Math.log10(timeoutMs + 1);
   els.nativeBars.innerHTML = barItems.map(({ s, r }) => {
-    const ok = r.status === 'optimal' && r.correct;
+    const ok = isResultVerified(r);
     const ms = ok ? r.time_ms : timeoutMs;
     const pct = Math.max(4, Math.min(100, (Math.log10(ms + 1) / maxLog) * 100));
     const cls = ok ? (Math.abs(r.time_ms - bestT) < 1e-6 ? 'best' : '') : 'timeout';
-    const label = ok ? fmtMs(r.time_ms) : r.status === 'timeout' ? `>${benchData.timeout_secs}s` : r.status;
+    const label = ok ? fmtMs(r.time_ms) : r.status === 'timeout' ? `>${benchData.timeout_secs}s` : `${r.status} ✗`;
     return `
       <div class="bar-row">
         <div class="bar-label">${escapeHtml(s.name)} ${s.wasm ? '<span title="WASM-enabled">⚡</span>' : ''}</div>
@@ -494,14 +654,19 @@ function renderNativeComparison(p) {
     if (!r || r.status === 'unsupported') {
       return `<tr><td>${escapeHtml(s.name)}</td><td class="muted">unsupported</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>—</td></tr>`;
     }
-    const verBadge = r.status === 'optimal'
-      ? (r.correct ? '<span class="pill pill-ok">✓ pass</span>' : '<span class="pill pill-err">✗ fail</span>')
-      : `<span class="pill pill-warn">${escapeHtml(r.status)}</span>`;
+    let verBadge;
+    if (r.status === 'timeout') {
+      verBadge = '<span class="pill pill-warn">timeout</span>';
+    } else if (r.correct === true) {
+      verBadge = '<span class="pill pill-ok">✓ pass</span>';
+    } else {
+      verBadge = '<span class="pill pill-err">✗ fail</span>';
+    }
     return `
       <tr>
         <td><strong>${escapeHtml(s.name)}</strong> ${s.wasm ? '<span class="pill pill-wasm">WASM</span>' : '<span class="pill">Native</span>'}</td>
         <td class="mono">${escapeHtml(r.status)}</td>
-        <td class="num">${r.status === 'optimal' ? fmtMs(r.time_ms) : '—'}</td>
+        <td class="num">${r.time_ms != null ? fmtMs(r.time_ms) : '—'}</td>
         <td class="num">${fmtObj(r.objective)}</td>
         <td class="num">${fmtViol(r.max_row_viol)}</td>
         <td class="num">${fmtViol(r.max_bound_viol)}</td>
@@ -514,8 +679,13 @@ function renderNativeComparison(p) {
 function renderWasmCheckboxes(kind) {
   els.solverChecks.innerHTML = WASM_SOLVERS.map((s) => {
     const supported = !kind || s.supports.includes(kind);
+    const title = supported
+      ? `Run ${s.label} in WebAssembly`
+      : s.id === 'highs' && kind === 'QP'
+        ? 'highs-js WASM does not support CPLEX LP quadratic syntax (native HiGHS supports QP)'
+        : `${s.label} does not support ${kind}`;
     return `
-      <label class="solver-check ${supported ? '' : 'disabled'}" title="${supported ? `Run ${s.label} in WebAssembly` : `${s.label} does not support ${kind}`}">
+      <label class="solver-check ${supported ? '' : 'disabled'}" title="${escapeHtml(title)}">
         <input type="checkbox" value="${s.id}" ${supported ? 'checked' : 'disabled'} />
         ${escapeHtml(s.label)}
       </label>
@@ -527,10 +697,11 @@ function resetLiveTable() {
   liveResults.clear();
   inspectedResult = null;
   els.inspectorBox.hidden = true;
-  els.liveBody.innerHTML = '<tr><td colspan="7" class="empty-cell">Click <strong>Race Selected in Browser</strong> to run WASM solvers directly on your CPU.</td></tr>';
+  els.liveBody.innerHTML = '<tr><td colspan="7" class="empty-cell">Click <strong>Run Selected in Browser</strong> to run WASM solvers directly on your CPU.</td></tr>';
 }
 
 function stopAllWorkers() {
+  runCancelled = true;
   for (const w of activeWorkers) {
     try { w.terminate(); } catch (_) {}
   }
@@ -550,17 +721,35 @@ els.stopRaceBtn.addEventListener('click', () => {
   els.wasmStatusPill.textContent = 'cancelled';
 });
 
+function isLiveVerified(r) {
+  if (!r || !r.ok) return false;
+  const exp = currentProblem?.expected_status || null;
+  if (exp === 'infeasible' || exp === 'unbounded') {
+    return r.status === exp;
+  }
+  if (r.status !== 'optimal' || !r.verification?.pass) return false;
+  if (currentProblem?.reference_obj != null && r.objective != null) {
+    const ro = currentProblem.reference_obj;
+    return Math.abs(r.objective - ro) / Math.max(1.0, Math.abs(ro)) <= (benchData?.obj_rel_tol || 1e-4);
+  }
+  return true;
+}
+
 function renderLiveTable() {
   if (liveResults.size === 0) return;
   let bestT = Infinity;
   for (const r of liveResults.values()) {
-    if (r.status === 'optimal' && r.verification?.pass && r.elapsed_ms < bestT) bestT = r.elapsed_ms;
+    if (isLiveVerified(r) && r.elapsed_ms < bestT) bestT = r.elapsed_ms;
   }
 
   const rows = [];
   for (const s of WASM_SOLVERS) {
     const r = liveResults.get(s.id);
     if (!r) continue;
+    if (r.queued) {
+      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="6" class="muted">Queued (sequential mode)…</td></tr>`);
+      continue;
+    }
     if (r.running) {
       rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="6" class="muted">Running in Web Worker…</td></tr>`);
       continue;
@@ -571,18 +760,18 @@ function renderLiveTable() {
     }
     const v = r.verification;
     const maxV = v ? Math.max(v.max_row_viol ?? 0, v.max_bound_viol ?? 0, v.max_int_viol ?? 0) : null;
+    const verified = isLiveVerified(r);
     let verBadge = '<span class="muted">—</span>';
-    if (v) {
-      let objOk = true;
-      if (currentProblem?.reference_obj != null && r.objective != null) {
-        const ro = currentProblem.reference_obj;
-        objOk = Math.abs(r.objective - ro) / Math.max(1.0, Math.abs(ro)) <= 1e-3;
-      }
-      verBadge = v.pass && objOk
+    if (currentProblem?.expected_status === 'infeasible' || currentProblem?.expected_status === 'unbounded') {
+      verBadge = verified
+        ? '<span class="pill pill-ok">✓ status</span>'
+        : '<span class="pill pill-err">✗ status</span>';
+    } else if (v) {
+      verBadge = verified
         ? '<span class="pill pill-ok">✓ pass</span>'
         : '<span class="pill pill-err">✗ fail</span>';
     }
-    const isBest = r.status === 'optimal' && v?.pass && Math.abs(r.elapsed_ms - bestT) < 1e-6;
+    const isBest = verified && Math.abs(r.elapsed_ms - bestT) < 1e-6;
     rows.push(`
       <tr>
         <td><strong>${escapeHtml(s.label)}</strong></td>
@@ -671,6 +860,9 @@ function runRustSolver(solverId, modelText, format) {
 
 // Run HiGHS in its dedicated Web Worker, then verify via neutral Rust verifier
 function runHighsSolver(parsed, modelText, format) {
+  if (parsed.info?.has_quadratic) {
+    return Promise.resolve({ ok: false, error: 'highs-js WASM LP parser does not support QP blocks (use native HiGHS)', elapsed_ms: 0 });
+  }
   return new Promise((resolve) => {
     const w = new Worker('./workers/highs-worker.js');
     activeWorkers.push(w);
@@ -730,7 +922,6 @@ async function runGlpkSolver(parsed, modelText, format) {
     glpk.terminate();
     activeGlpk = null;
 
-    // GLPK status codes: 5 = GLP_OPT, 2 = GLP_FEAS, 3 = GLP_INFEAS, 4 = GLP_NOFEAS, 6 = GLP_UNBND
     const stCode = res?.result?.status;
     let status = 'unknown';
     if (stCode === 5) status = 'optimal';
@@ -761,12 +952,27 @@ async function runGlpkSolver(parsed, modelText, format) {
   }
 }
 
+async function runSingleWasm(id, parsed, modelText, format) {
+  if (id === 'feasible' || id === 'microlp' || id === 'clarabel') {
+    return runRustSolver(id, modelText, format);
+  }
+  if (id === 'highs') {
+    return runHighsSolver(parsed, modelText, format);
+  }
+  if (id === 'glpk') {
+    return runGlpkSolver(parsed, modelText, format);
+  }
+  return { ok: false, error: `unknown solver ${id}`, elapsed_ms: 0 };
+}
+
 async function runRace() {
   stopAllWorkers();
-  const modelText = els.editor.value;
+  runCancelled = false;
+  const modelText = getActiveModelText();
   const format = els.formatSelect.value;
   const selected = [...els.solverChecks.querySelectorAll('input:checked:not(:disabled)')].map((i) => i.value);
   if (selected.length === 0) return;
+  const parallel = els.parallelMode.checked;
 
   els.raceBtn.disabled = true;
   els.exactBtn.disabled = true;
@@ -774,7 +980,6 @@ async function runRace() {
   els.stopRaceBtn.hidden = false;
   els.wasmStatusPill.textContent = 'parsing…';
 
-  // Step 1: Parse & export normalized CPLEX LP + GLPK JSON once
   const needExports = selected.includes('highs') || selected.includes('glpk');
   const parsedMsg = await callRustHelper('dispatch', { action: 'parse_info', model: modelText, format, exports: needExports });
   if (!parsedMsg.result.ok) {
@@ -786,29 +991,35 @@ async function runRace() {
   const parsed = parsedMsg.result;
 
   liveResults.clear();
-  for (const id of selected) liveResults.set(id, { running: true });
+  for (const id of selected) liveResults.set(id, parallel ? { running: true } : { queued: true });
   renderLiveTable();
-  els.wasmStatusPill.textContent = `racing ${selected.length} WASM solvers…`;
 
-  let doneCount = 0;
-  const tasks = selected.map(async (id) => {
-    let r;
-    if (id === 'feasible' || id === 'microlp' || id === 'clarabel') {
-      r = await runRustSolver(id, modelText, format);
-    } else if (id === 'highs') {
-      r = await runHighsSolver(parsed, modelText, format);
-    } else if (id === 'glpk') {
-      r = await runGlpkSolver(parsed, modelText, format);
+  if (parallel) {
+    els.wasmStatusPill.textContent = `racing ${selected.length} WASM solvers in parallel…`;
+    let doneCount = 0;
+    await Promise.all(selected.map(async (id) => {
+      const r = await runSingleWasm(id, parsed, modelText, format);
+      if (runCancelled) return;
+      liveResults.set(id, r);
+      doneCount++;
+      renderLiveTable();
+      els.wasmStatusPill.textContent = doneCount < selected.length ? `${doneCount}/${selected.length} finished…` : 'complete (parallel)';
+    }));
+  } else {
+    for (let i = 0; i < selected.length; i++) {
+      if (runCancelled) break;
+      const id = selected[i];
+      liveResults.set(id, { running: true });
+      renderLiveTable();
+      els.wasmStatusPill.textContent = `running ${id} (${i + 1}/${selected.length})…`;
+      const r = await runSingleWasm(id, parsed, modelText, format);
+      if (runCancelled) break;
+      liveResults.set(id, r);
+      renderLiveTable();
     }
-    liveResults.set(id, r);
-    doneCount++;
-    renderLiveTable();
-    els.wasmStatusPill.textContent = doneCount < selected.length
-      ? `${doneCount}/${selected.length} finished…`
-      : 'complete';
-  });
+    if (!runCancelled) els.wasmStatusPill.textContent = 'complete (sequential)';
+  }
 
-  await Promise.all(tasks);
   els.stopRaceBtn.hidden = true;
   els.raceBtn.disabled = false;
   els.exactBtn.disabled = false;
@@ -820,7 +1031,7 @@ els.raceBtn.addEventListener('click', runRace);
 
 els.exactBtn.addEventListener('click', async () => {
   els.wasmStatusPill.textContent = 'exact rational LP…';
-  const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'exact', model: els.editor.value, format: els.formatSelect.value });
+  const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'exact', model: getActiveModelText(), format: els.formatSelect.value });
   els.wasmStatusPill.textContent = result.ok ? `exact (${fmtMs(elapsed_ms)})` : 'exact error';
   if (!result.ok) {
     els.inspectorBox.hidden = false;
@@ -834,7 +1045,7 @@ els.exactBtn.addEventListener('click', async () => {
 
 els.iisBtn.addEventListener('click', async () => {
   els.wasmStatusPill.textContent = 'computing IIS…';
-  const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'iis', model: els.editor.value, format: els.formatSelect.value });
+  const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'iis', model: getActiveModelText(), format: els.formatSelect.value });
   els.wasmStatusPill.textContent = result.ok ? `IIS (${fmtMs(elapsed_ms)})` : 'IIS error';
   if (!result.ok) {
     els.inspectorBox.hidden = false;
@@ -862,20 +1073,24 @@ els.fileUpload.addEventListener('change', async (e) => {
       alert(`Gzip error: ${result.error}`);
       return;
     }
-    els.editor.value = result.text;
+    setEditorModel(result.text, 'auto');
   } else {
-    els.editor.value = new TextDecoder().decode(bytes);
+    setEditorModel(new TextDecoder().decode(bytes), 'auto');
   }
-  els.formatSelect.value = 'auto';
   e.target.value = '';
 });
 
 els.resetModelBtn.addEventListener('click', () => {
-  els.editor.value = originalModelText;
+  setEditorModel(originalModelText, els.formatSelect.value);
 });
 
 els.shareModelBtn.addEventListener('click', async () => {
-  const bytes = new TextEncoder().encode(els.editor.value);
+  const text = getActiveModelText();
+  if (text.length > 64_000) {
+    alert('Model is larger than 64 KB — link sharing is limited to compact models.');
+    return;
+  }
+  const bytes = new TextEncoder().encode(text);
   let bin = '';
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

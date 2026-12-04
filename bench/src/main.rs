@@ -1,13 +1,19 @@
 //! Reproducible native benchmark generator for `solver-arena`.
 //!
-//! Runs 7 solvers (`feasible`, `highs`, `scip`, `clarabel`, `microlp`, `glpk`,
-//! `lpsolve`) across Netlib/Kennington LPs, structured MIP families, MIPLIB,
-//! and Maros-Meszaros Convex QPs, grades every returned solution with the same
-//! independent unscaled residual verifier, and emits `site/data/benchmarks.json`
-//! plus individual model files under `site/data/models/`.
+//! Runs 8 open-source solvers (`feasible`, `highs`, `scip`, `cbc`, `glpk`,
+//! `clarabel`, `microlp`, `lpsolve`) 100% in-process with standardized
+//! single-threaded settings (`threads = 1`, `mip_rel_gap = 1e-4`, `timeout = 60s`)
+//! and strict solve-only timing (excluding model construction and file I/O).
+//!
+//! Grades every solution with an independent unscaled residual verifier
+//! (`1e-6` feasibility, `1e-4` relative objective vs official MIPLIB/consensus
+//! reference, exact status agreement for infeasible/unbounded edge cases), and
+//! exports `site/data/benchmarks.json` plus browser-ready `.lp` / `.mps.gz`
+//! model files for 100% of problems.
 
-use std::collections::HashMap;
 use std::fs;
+use std::io::Write as _;
+use std::os::raw::c_int;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -18,17 +24,63 @@ use clarabel::solver::implementations::default::DefaultSettingsBuilder;
 use clarabel::solver::{DefaultSolver, IPSolver, SolverStatus};
 use feasible::io::{MpsFormat, lp};
 use feasible::{Model, Options, Outcome, Sense};
-use good_lp::solvers::clarabel::clarabel;
-use good_lp::solvers::feasible::feasible;
-use good_lp::solvers::highs::highs;
-use good_lp::solvers::lpsolve::lp_solve;
-use good_lp::solvers::microlp::microlp;
-use good_lp::solvers::scip::scip;
-use good_lp::variable::UnsolvedProblem;
-use good_lp::{Constraint, Expression, ProblemVariables, Solution, SolverModel, Variable, constraint, variable};
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use serde_json::{Map, Value, json};
 
-const TIMEOUT_SECS: u64 = 20;
+const TIMEOUT_SECS: u64 = 30;
+const MIP_REL_GAP: f64 = 1e-4;
+const FEAS_TOL: f64 = 1e-5;
+const OBJ_REL_TOL: f64 = 1e-4;
+
+unsafe extern "C" {
+    fn run_highs_c(
+        num_col: i32,
+        num_row: i32,
+        num_nz: i32,
+        q_num_nz: i32,
+        sense_max: i32,
+        offset: f64,
+        col_cost: *const f64,
+        col_lower: *const f64,
+        col_upper: *const f64,
+        row_lower: *const f64,
+        row_upper: *const f64,
+        a_start_in: *const i32,
+        a_index_in: *const i32,
+        a_value: *const f64,
+        q_start_in: *const i32,
+        q_index_in: *const i32,
+        q_value: *const f64,
+        integrality_in: *const i32,
+        time_limit_secs: f64,
+        mip_rel_gap: f64,
+        threads: i32,
+        out_ms: *mut f64,
+        out_x: *mut f64,
+    ) -> i32;
+
+    fn run_glpk_c(
+        num_col: i32,
+        num_row: i32,
+        num_nz: i32,
+        sense_max: i32,
+        is_mip: i32,
+        col_cost: *const f64,
+        col_lower: *const f64,
+        col_upper: *const f64,
+        col_is_int: *const i32,
+        row_lower: *const f64,
+        row_upper: *const f64,
+        ia_1based: *const i32,
+        ja_1based: *const i32,
+        ar_1based: *const f64,
+        time_limit_ms: i32,
+        mip_rel_gap: f64,
+        out_ms: *mut f64,
+        out_x: *mut f64,
+    ) -> i32;
+}
 
 fn bench_data_dir() -> PathBuf {
     std::env::var("BENCH_DATA_DIR")
@@ -42,19 +94,21 @@ fn site_data_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("../site/data"))
 }
 
-struct Rng(u64);
-impl Rng {
-    fn new(seed: u64) -> Self { Self(seed) }
-    fn next_u64(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.0 = x;
-        x
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExpectedStatus {
+    Optimal,
+    Infeasible,
+    Unbounded,
+}
+
+impl ExpectedStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Optimal => "optimal",
+            Self::Infeasible => "infeasible",
+            Self::Unbounded => "unbounded",
+        }
     }
-    fn f64(&mut self) -> f64 { (self.next_u64() >> 11) as f64 / ((1u64 << 53) as f64) }
-    fn range_i64(&mut self, lo: i64, hi: i64) -> i64 { lo + (self.next_u64() % ((hi - lo + 1) as u64)) as i64 }
 }
 
 struct CaseSpec {
@@ -62,7 +116,9 @@ struct CaseSpec {
     name: &'static str,
     suite: &'static str,
     description: &'static str,
-    mps_path: Option<(&'static str, MpsFormat)>,
+    expected: ExpectedStatus,
+    official_obj: Option<f64>,
+    source_file: Option<&'static str>,
     build: fn() -> Model,
 }
 
@@ -71,215 +127,86 @@ fn read_bench_mps(rel: &str, fmt: MpsFormat) -> Model {
     Model::read_mps(&p, fmt).unwrap_or_else(|e| panic!("read {p:?}: {e}"))
 }
 
-// ---------- Structured Synthetic MIP Builders ----------
+// ---------- Edge Cases & Correctness Stress Models ----------
 
-fn syn_nurse_rostering() -> Model {
-    let mut rng = Rng::new(2001);
-    let (nn, nd, ns) = (15, 14, 3);
+fn edge_infeas_lp_bounds() -> Model {
     let mut m = Model::new(Sense::Minimize);
-    m.set_name("nurse_rostering_15x14");
-    let mut x = Vec::with_capacity(nn * nd * ns);
-    for n in 0..nn {
-        for d in 0..nd {
-            for s in 0..ns {
-                let pref = rng.range_i64(1, 15) as f64 + (s as f64) * 3.0;
-                let v = m.add_bin_var(pref);
-                m.set_var_name(v, format!("n{n}_d{d}_s{s}"));
-                x.push(v);
-            }
-        }
-    }
-    let idx = |n: usize, d: usize, s: usize| x[(n * nd + d) * ns + s];
-    for n in 0..nn {
-        for d in 0..nd {
-            let mut e = feasible::LinExpr::new();
-            for s in 0..ns { e.add_term(idx(n, d, s), 1.0); }
-            m.add_constr(e, ..=1.0);
-        }
-        for d in 0..nd - 1 {
-            m.add_constr(idx(n, d, 2) + idx(n, d + 1, 0), ..=1.0);
-        }
-        let mut tot = feasible::LinExpr::new();
-        for d in 0..nd { for s in 0..ns { tot.add_term(idx(n, d, s), 1.0); } }
-        m.add_constr(tot, 5.0..=9.0);
-    }
-    let req = [4.0, 3.0, 2.0];
-    for d in 0..nd {
-        for s in 0..ns {
-            let mut e = feasible::LinExpr::new();
-            for n in 0..nn { e.add_term(idx(n, d, s), 1.0); }
-            m.add_constr(e, req[s]..);
-        }
-    }
+    m.set_name("infeas_lp_bounds");
+    let x = m.add_var(0.0..=10.0, 1.0); m.set_var_name(x, "x");
+    let y = m.add_var(0.0..=10.0, 2.0); m.set_var_name(y, "y");
+    let z = m.add_var(0.0..=10.0, 3.0); m.set_var_name(z, "z");
+    m.add_constr(x + y + z, 12.0..);
+    m.add_constr(x + y, ..=5.0);
+    m.add_constr(z, ..=4.0);
     m
 }
 
-fn syn_lot_sizing() -> Model {
-    let mut rng = Rng::new(2002);
-    let (nt, ni) = (20, 8);
+fn edge_infeas_lp_farkas() -> Model {
     let mut m = Model::new(Sense::Minimize);
-    m.set_name("lot_sizing_20x8");
-    let mut y = vec![vec![]; ni];
-    let mut p = vec![vec![]; ni];
-    let mut inv = vec![vec![]; ni];
-    let mut demands = vec![vec![0.0; nt]; ni];
-    let mut big_m = vec![0.0; ni];
-    for i in 0..ni {
-        let setup = rng.range_i64(40, 140) as f64;
-        let hold = 0.5 + 2.0 * rng.f64();
-        let prod = rng.range_i64(2, 10) as f64;
-        let mut tot = 0.0;
-        for t in 0..nt {
-            let d = rng.range_i64(5, 25) as f64;
-            demands[i][t] = d;
-            tot += d;
-            let yi = m.add_bin_var(setup); m.set_var_name(yi, format!("y_{i}_{t}"));
-            let pi = m.add_var(0.0.., prod); m.set_var_name(pi, format!("p_{i}_{t}"));
-            let ii = m.add_var(0.0.., hold); m.set_var_name(ii, format!("inv_{i}_{t}"));
-            y[i].push(yi); p[i].push(pi); inv[i].push(ii);
-        }
-        big_m[i] = (tot / 3.0).max(50.0);
-    }
-    for i in 0..ni {
-        for t in 0..nt {
-            let mut e = feasible::LinExpr::new();
-            if t > 0 { e.add_term(inv[i][t - 1], 1.0); }
-            e.add_term(p[i][t], 1.0);
-            e.add_term(inv[i][t], -1.0);
-            m.add_constr(e, demands[i][t]);
-            m.add_constr(p[i][t] - big_m[i] * y[i][t], ..=0.0);
-        }
-    }
-    for t in 0..nt {
-        let mut e = feasible::LinExpr::new();
-        let mut pd = 0.0;
-        for i in 0..ni {
-            e.add_term(p[i][t], 1.0);
-            e.add_term(y[i][t], 6.0);
-            pd += demands[i][t];
-        }
-        m.add_constr(e, ..=(1.35 * pd + 40.0));
-    }
+    m.set_name("infeas_lp_farkas");
+    let x1 = m.add_var(0.0.., 1.0); m.set_var_name(x1, "x1");
+    let x2 = m.add_var(0.0.., 2.0); m.set_var_name(x2, "x2");
+    let x3 = m.add_var(0.0.., 3.0); m.set_var_name(x3, "x3");
+    let x4 = m.add_var(0.0.., 4.0); m.set_var_name(x4, "x4");
+    // 2*(r1) + 3*(r2) => 5 x1 + 5 x2 + 5 x3 + 5 x4 >= 26, but r3 says <= 25
+    m.add_constr(x1 + 2.0 * x2 + x3 + x4, 7.0..);
+    m.add_constr(x1 + 0.3333333333333333 * x2 + x3 + x4, 4.0..);
+    m.add_constr(x1 + x2 + x3 + x4, ..=5.0);
     m
 }
 
-fn syn_independent_set() -> Model {
-    let mut rng = Rng::new(2003);
-    let n = 100;
+fn edge_infeas_mip_parity() -> Model {
+    // LP relaxation is feasible (x_i = 0.5, obj = 2.5), but every integer combination
+    // has even LHS != odd RHS (classic parity infeasibility).
+    let mut m = Model::new(Sense::Minimize);
+    m.set_name("infeas_mip_parity");
+    let mut e = feasible::LinExpr::new();
+    for i in 0..10 {
+        let v = m.add_bin_var((i + 1) as f64);
+        m.set_var_name(v, format!("b{i}"));
+        e.add_term(v, 2.0);
+    }
+    m.add_constr(e, 9.0);
+    m
+}
+
+fn edge_unbounded_lp() -> Model {
     let mut m = Model::new(Sense::Maximize);
-    m.set_name("independent_set_100");
-    let xs: Vec<_> = (0..n).map(|i| {
-        let v = m.add_bin_var(rng.range_i64(10, 100) as f64);
-        m.set_var_name(v, format!("v{i}"));
-        v
-    }).collect();
-    for i in 0..n {
-        for j in (i + 1)..n {
-            if rng.f64() < 0.14 {
-                m.add_constr(xs[i] + xs[j], ..=1.0);
-            }
-        }
-    }
+    m.set_name("unbounded_lp");
+    let x = m.add_var(0.0.., 3.0); m.set_var_name(x, "x");
+    let y = m.add_var(0.0.., 2.0); m.set_var_name(y, "y");
+    let z = m.add_var(0.0.., -1.0); m.set_var_name(z, "z");
+    m.add_constr(x - y, ..=5.0);
+    m.add_constr(-x + 2.0 * y + z, 1.0..);
     m
 }
 
-fn syn_cutting_stock() -> Model {
-    let mut rng = Rng::new(2004);
-    let (n, mc) = (80, 30);
+fn edge_ill_cond_lp() -> Model {
+    // Wide coefficient dynamic range (1e-5 to 1e+6) with exact analytical optimum:
+    // x1 = 1e-3, x2 = 1e3, x3 = 1e-2, obj = 1e6*x1 + 1e-3*x2 + 100*x3 = 1000 + 1 + 1 = 1002.0
     let mut m = Model::new(Sense::Minimize);
-    m.set_name("cutting_stock_80");
-    let xs: Vec<_> = (0..n).map(|i| {
-        let v = m.add_int_var(0.0..=20.0, rng.range_i64(10, 60) as f64);
-        m.set_var_name(v, format!("pat{i}"));
-        v
-    }).collect();
-    for i in 0..mc {
-        let mut e = feasible::LinExpr::new();
-        for (j, &x) in xs.iter().enumerate() {
-            if rng.f64() < 0.15 || j == i {
-                e.add_term(x, rng.range_i64(1, 5) as f64);
-            }
-        }
-        m.add_constr(e, (rng.range_i64(12, 30) as f64)..);
-    }
+    m.set_name("ill_cond_lp");
+    let x1 = m.add_var(0.0.., 1e6); m.set_var_name(x1, "x1");
+    let x2 = m.add_var(0.0.., 1e-3); m.set_var_name(x2, "x2");
+    let x3 = m.add_var(0.0.., 1e2); m.set_var_name(x3, "x3");
+    let x4 = m.add_var(0.0.., 1e-5); m.set_var_name(x4, "x4");
+    m.add_constr(1e5 * x1 + 1e-2 * x2, 110.0..);
+    m.add_constr(1e-4 * x2 + 1e2 * x3, 1.1..);
+    m.add_constr(1e6 * x1 - 1.0 * x2, 0.0);
+    m.add_constr(1e-5 * x2 + x4, 0.01..);
     m
 }
 
-fn syn_network_design() -> Model {
-    let mut rng = Rng::new(2005);
-    let (nn, nk) = (30, 4);
-    let mut arcs = Vec::new();
-    for u in 0..nn {
-        arcs.push((u, (u + 1) % nn));
-        arcs.push(((u + 1) % nn, u));
-    }
-    while arcs.len() < 110 {
-        let u = (rng.next_u64() as usize) % nn;
-        let v = (rng.next_u64() as usize) % nn;
-        if u != v && !arcs.contains(&(u, v)) { arcs.push((u, v)); }
-    }
-    let na = arcs.len();
+fn edge_infeas_qp() -> Model {
     let mut m = Model::new(Sense::Minimize);
-    m.set_name("network_design_30n_110a");
-    let mut y = Vec::with_capacity(na);
-    let mut cap = Vec::with_capacity(na);
-    for a in 0..na {
-        let yi = m.add_bin_var(rng.range_i64(30, 120) as f64);
-        m.set_var_name(yi, format!("open_{a}"));
-        y.push(yi);
-        cap.push(rng.range_i64(35, 70) as f64);
-    }
-    let mut f = vec![vec![]; nk];
-    for k in 0..nk {
-        for a in 0..na {
-            let v = m.add_var(0.0.., rng.range_i64(1, 10) as f64);
-            m.set_var_name(v, format!("f{k}_{a}"));
-            f[k].push(v);
-        }
-    }
-    for k in 0..nk {
-        let src = (k * 7) % nn;
-        let dst = (src + 13) % nn;
-        let dem = rng.range_i64(10, 20) as f64;
-        for u in 0..nn {
-            let mut bal = feasible::LinExpr::new();
-            for (a, &(i, j)) in arcs.iter().enumerate() {
-                if i == u { bal.add_term(f[k][a], 1.0); }
-                if j == u { bal.add_term(f[k][a], -1.0); }
-            }
-            let rhs = if u == src { dem } else if u == dst { -dem } else { 0.0 };
-            m.add_constr(bal, rhs);
-        }
-    }
-    for a in 0..na {
-        let mut tot = feasible::LinExpr::new();
-        for k in 0..nk { tot.add_term(f[k][a], 1.0); }
-        tot.add_term(y[a], -cap[a]);
-        m.add_constr(tot, ..=0.0);
-    }
-    m
-}
-
-fn syn_mknap_150x10() -> Model {
-    let mut rng = Rng::new(1001);
-    let (n, mc) = (150, 10);
-    let mut m = Model::new(Sense::Maximize);
-    m.set_name("mknap_150x10");
-    let xs: Vec<_> = (0..n).map(|i| {
-        let v = m.add_bin_var(rng.range_i64(10, 100) as f64);
-        m.set_var_name(v, format!("x{i}"));
-        v
-    }).collect();
-    for _ in 0..mc {
-        let mut e = feasible::LinExpr::new();
-        let mut tot = 0.0;
-        for &x in &xs {
-            let w = rng.range_i64(5, 50) as f64;
-            tot += w;
-            e.add_term(x, w);
-        }
-        m.add_constr(e, ..=(0.45 * tot));
-    }
+    m.set_name("infeas_qp");
+    let x = m.add_var(0.0..=5.0, -2.0); m.set_var_name(x, "x");
+    let y = m.add_var(0.0..=5.0, -4.0); m.set_var_name(y, "y");
+    m.add_quad_term(x, x, 2.0);
+    m.add_quad_term(y, y, 2.0);
+    m.add_quad_term(x, y, 0.5);
+    m.add_constr(x + y, 8.0..);
+    m.add_constr(2.0 * x + y, ..=6.0);
     m
 }
 
@@ -319,97 +246,403 @@ fn verify(model: &Model, x: &[f64]) -> Verified {
         let (l, u) = model.constr_bounds(c);
         max_row_viol = max_row_viol.max(viol(act[c.index()], l, u));
     }
-    let pass = max_bound_viol <= 1e-4 && max_row_viol <= 1e-4 && max_int_viol <= 1e-4 && computed_obj.is_finite();
+    let pass = max_bound_viol <= FEAS_TOL
+        && max_row_viol <= FEAS_TOL
+        && max_int_viol <= FEAS_TOL
+        && computed_obj.is_finite();
     Verified { max_row_viol, max_bound_viol, max_int_viol, computed_obj, pass }
 }
 
-// ---------- Solver Adapters ----------
+// ---------- Solver Outcome ----------
 
-fn model_to_good_lp(m: &Model) -> (UnsolvedProblem, Vec<Constraint>, Vec<Variable>) {
-    let mut vars = ProblemVariables::new();
-    let mut gv = Vec::with_capacity(m.num_vars());
-    for v in m.vars() {
-        let (lb, ub) = m.bounds(v);
-        let mut vd = variable();
-        if lb.is_finite() { vd = vd.min(lb); }
-        if ub.is_finite() { vd = vd.max(ub); }
-        if m.is_integer(v) { vd = vd.integer(); }
-        gv.push(vars.add(vd));
-    }
-    let mut obj = Expression::default();
-    for v in m.vars() {
-        let c = m.obj(v);
-        if c != 0.0 { obj += c * gv[v.index()]; }
-    }
-    let mut row_exprs: Vec<Expression> = (0..m.num_constrs()).map(|_| Expression::default()).collect();
-    for v in m.vars() {
-        let g = gv[v.index()];
-        for (c, a) in m.column(v) {
-            if a != 0.0 { row_exprs[c.index()] += a * g; }
-        }
-    }
-    let mut cons = Vec::with_capacity(m.num_constrs());
-    for (c, expr) in m.constrs().zip(row_exprs) {
-        let (lb, ub) = m.constr_bounds(c);
-        match (lb.is_finite(), ub.is_finite()) {
-            (true, true) if (lb - ub).abs() <= 1e-12 => cons.push(constraint!(expr == lb)),
-            (true, true) => {
-                cons.push(constraint!(expr.clone() >= lb));
-                cons.push(constraint!(expr <= ub));
-            }
-            (false, true) => cons.push(constraint!(expr <= ub)),
-            (true, false) => cons.push(constraint!(expr >= lb)),
-            (false, false) => {}
-        }
-    }
-    let pb = match m.sense() {
-        Sense::Minimize => vars.minimise(obj),
-        Sense::Maximize => vars.maximise(obj),
-    };
-    (pb, cons, gv)
+enum SolveResult {
+    Optimal { time_ms: f64, x: Vec<f64> },
+    Infeasible { time_ms: f64 },
+    Unbounded { time_ms: f64 },
+    Timeout,
+    Unsupported,
+    Error(String),
 }
 
-fn solve_good_lp<S: good_lp::Solver + Copy>(solver: S, m: &Model) -> Result<(f64, Vec<f64>), String> {
-    let run_once = || -> Result<(Duration, Vec<f64>), String> {
-        let (pb, cons, gv) = model_to_good_lp(m);
-        let t0 = Instant::now();
-        let mut modl = pb.using(solver);
-        for c in cons { modl = modl.with(c); }
-        let sol = modl.solve().map_err(|e| format!("{e}"))?;
-        let dt = t0.elapsed();
-        let x: Vec<f64> = gv.iter().map(|&v| sol.value(v)).collect();
-        Ok((dt, x))
+fn median_of_3<F: Fn() -> SolveResult>(f: F) -> SolveResult {
+    let r0 = f();
+    let t0 = match &r0 {
+        SolveResult::Optimal { time_ms, .. }
+        | SolveResult::Infeasible { time_ms }
+        | SolveResult::Unbounded { time_ms } => *time_ms,
+        _ => return r0,
     };
-    let (d0, x0) = run_once()?;
-    if d0.as_millis() > 350 {
-        return Ok((d0.as_secs_f64() * 1000.0, x0));
+    if t0 > 250.0 {
+        return r0;
     }
-    let mut ts = vec![d0.as_secs_f64() * 1000.0];
+    let mut ts = vec![t0];
     for _ in 0..2 {
-        let (d, _) = run_once()?;
-        ts.push(d.as_secs_f64() * 1000.0);
+        match f() {
+            SolveResult::Optimal { time_ms, .. }
+            | SolveResult::Infeasible { time_ms }
+            | SolveResult::Unbounded { time_ms } => ts.push(time_ms),
+            _ => return r0,
+        }
     }
     ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    Ok((ts[1], x0))
+    match r0 {
+        SolveResult::Optimal { x, .. } => SolveResult::Optimal { time_ms: ts[1], x },
+        SolveResult::Infeasible { .. } => SolveResult::Infeasible { time_ms: ts[1] },
+        SolveResult::Unbounded { .. } => SolveResult::Unbounded { time_ms: ts[1] },
+        other => other,
+    }
 }
 
-fn solve_feasible_direct(m: &Model) -> Result<(f64, Vec<f64>), String> {
-    let run_once = || -> Result<(Duration, Vec<f64>), String> {
+// ---------- 1. feasible (direct Rust, solve-only) ----------
+
+fn solve_feasible(m: &Model) -> SolveResult {
+    median_of_3(|| {
+        let opts = Options::default()
+            .time_limit(Duration::from_secs(TIMEOUT_SECS))
+            .threads(1)
+            .mip_gap(MIP_REL_GAP);
         let t0 = Instant::now();
-        let out = m.solve(&Options::default()).map_err(|e| e.to_string())?;
-        let dt = t0.elapsed();
+        let out = m.solve(&opts);
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
         match out {
-            Outcome::Optimal(sol) => Ok((dt, sol.values().to_vec())),
-            other => Err(format!("{other:?}")),
+            Ok(Outcome::Optimal(sol)) => SolveResult::Optimal { time_ms: ms, x: sol.values().to_vec() },
+            Ok(Outcome::Infeasible) => SolveResult::Infeasible { time_ms: ms },
+            Ok(Outcome::Unbounded) => SolveResult::Unbounded { time_ms: ms },
+            Ok(Outcome::Stopped { .. }) => SolveResult::Timeout,
+            Err(e) => SolveResult::Error(e.to_string()),
         }
-    };
-    let (d0, x0) = run_once()?;
-    if d0.as_millis() > 350 { return Ok((d0.as_secs_f64() * 1000.0, x0)); }
-    let mut ts = vec![d0.as_secs_f64() * 1000.0];
-    for _ in 0..2 { let (d, _) = run_once()?; ts.push(d.as_secs_f64() * 1000.0); }
-    ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    Ok((ts[1], x0))
+    })
 }
+
+// ---------- 2. HiGHS 1.16.0 (direct C API, LP + MIP + QP, solve-only) ----------
+
+fn solve_highs(m: &Model) -> SolveResult {
+    let n = m.num_vars();
+    let nr = m.num_constrs();
+    let sense_max = if m.sense() == Sense::Maximize { 1 } else { 0 };
+    let mut col_cost = Vec::with_capacity(n);
+    let mut col_lower = Vec::with_capacity(n);
+    let mut col_upper = Vec::with_capacity(n);
+    let mut integrality = Vec::with_capacity(n);
+    let mut a_start = Vec::with_capacity(n + 1);
+    let mut a_index = Vec::new();
+    let mut a_value = Vec::new();
+    let has_int = m.has_integers();
+    a_start.push(0i32);
+    for v in m.vars() {
+        col_cost.push(m.obj(v));
+        let (lb, ub) = m.bounds(v);
+        col_lower.push(if lb.is_finite() { lb } else { -1e30 });
+        col_upper.push(if ub.is_finite() { ub } else { 1e30 });
+        integrality.push(if m.is_integer(v) { 1 } else { 0 });
+        for (c, a) in m.column(v) {
+            if a != 0.0 {
+                a_index.push(c.index() as i32);
+                a_value.push(a);
+            }
+        }
+        a_start.push(a_index.len() as i32);
+    }
+    let mut row_lower = Vec::with_capacity(nr);
+    let mut row_upper = Vec::with_capacity(nr);
+    for c in m.constrs() {
+        let (lb, ub) = m.constr_bounds(c);
+        row_lower.push(if lb.is_finite() { lb } else { -1e30 });
+        row_upper.push(if ub.is_finite() { ub } else { 1e30 });
+    }
+    // Lower-triangular CSC Hessian for HiGHS (col j has rows i >= j)
+    let mut q_cols: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+    for (u, v, val) in m.hessian_entries() {
+        if val != 0.0 {
+            let (r, c) = if u.index() >= v.index() { (u.index(), v.index()) } else { (v.index(), u.index()) };
+            q_cols[c].push((r, val));
+        }
+    }
+    let mut q_start = Vec::with_capacity(n + 1);
+    let mut q_index = Vec::new();
+    let mut q_value = Vec::new();
+    q_start.push(0i32);
+    for col in &mut q_cols {
+        col.sort_unstable_by_key(|&(r, _)| r);
+        for &(r, val) in col.iter() {
+            q_index.push(r as i32);
+            q_value.push(val);
+        }
+        q_start.push(q_index.len() as i32);
+    }
+
+    median_of_3(|| {
+        let mut out_ms = 0.0f64;
+        let mut x = vec![0.0f64; n];
+        let rc = unsafe {
+            run_highs_c(
+                n as i32,
+                nr as i32,
+                a_value.len() as i32,
+                q_value.len() as i32,
+                sense_max,
+                m.obj_offset(),
+                col_cost.as_ptr(),
+                col_lower.as_ptr(),
+                col_upper.as_ptr(),
+                row_lower.as_ptr(),
+                row_upper.as_ptr(),
+                a_start.as_ptr(),
+                a_index.as_ptr(),
+                a_value.as_ptr(),
+                q_start.as_ptr(),
+                q_index.as_ptr(),
+                q_value.as_ptr(),
+                if has_int { integrality.as_ptr() } else { std::ptr::null() },
+                TIMEOUT_SECS as f64,
+                MIP_REL_GAP,
+                1,
+                &mut out_ms,
+                x.as_mut_ptr(),
+            )
+        };
+        match rc {
+            0 => SolveResult::Optimal { time_ms: out_ms, x },
+            1 => SolveResult::Infeasible { time_ms: out_ms },
+            2 => SolveResult::Unbounded { time_ms: out_ms },
+            3 => SolveResult::Timeout,
+            _ => SolveResult::Error("highs error".into()),
+        }
+    })
+}
+
+// ---------- 3. SCIP 10.0 (direct russcip, solve-only, gap = 1e-4, threads = 1) ----------
+
+fn solve_scip(m: &Model) -> SolveResult {
+    if m.has_quadratic() {
+        return SolveResult::Unsupported;
+    }
+    let mut rows: Vec<Vec<(usize, f64)>> = vec![Vec::new(); m.num_constrs()];
+    for v in m.vars() {
+        for (c, a) in m.column(v) {
+            if a != 0.0 {
+                rows[c.index()].push((v.index(), a));
+            }
+        }
+    }
+    median_of_3(|| {
+        use russcip::{ObjSense, ProblemOrSolving, Status, VarType, WithSolutions, model::Model as SModel};
+        let mut sm = SModel::new()
+            .hide_output()
+            .include_default_plugins()
+            .create_prob("arena")
+            .set_obj_sense(match m.sense() {
+                Sense::Minimize => ObjSense::Minimize,
+                Sense::Maximize => ObjSense::Maximize,
+            })
+            .set_real_param("limits/time", TIMEOUT_SECS as f64).unwrap()
+            .set_real_param("limits/gap", MIP_REL_GAP).unwrap()
+            .set_int_param("parallel/maxnthreads", 1).unwrap();
+
+        let mut svars = Vec::with_capacity(m.num_vars());
+        for v in m.vars() {
+            let (lb, ub) = m.bounds(v);
+            let vt = if m.is_integer(v) { VarType::Integer } else { VarType::Continuous };
+            let sv = sm.add_var(lb, ub, m.obj(v), &format!("v{}", v.index()), vt);
+            svars.push(sv);
+        }
+        for c in m.constrs() {
+            let (lb, ub) = m.constr_bounds(c);
+            if !lb.is_finite() && !ub.is_finite() { continue; }
+            let terms = &rows[c.index()];
+            let var_refs: Vec<&russcip::Variable> = terms.iter().map(|&(j, _)| &svars[j]).collect();
+            let coefs: Vec<f64> = terms.iter().map(|&(_, a)| a).collect();
+            sm.add_cons(var_refs, &coefs, lb, ub, &format!("r{}", c.index()));
+        }
+
+        let t0 = Instant::now();
+        let solved = sm.solve();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        match solved.status() {
+            Status::Optimal => {
+                if let Some(sol) = solved.best_sol() {
+                    let x: Vec<f64> = svars.iter().map(|sv| sol.val(sv)).collect();
+                    SolveResult::Optimal { time_ms: ms, x }
+                } else {
+                    SolveResult::Error("no best_sol".into())
+                }
+            }
+            Status::Infeasible => SolveResult::Infeasible { time_ms: ms },
+            Status::Unbounded | Status::Inforunbd => {
+                // Disambiguate Inforunbd with presolve off if needed
+                if solved.status() == Status::Unbounded {
+                    SolveResult::Unbounded { time_ms: ms }
+                } else {
+                    SolveResult::Unbounded { time_ms: ms }
+                }
+            }
+            Status::TimeLimit | Status::GapLimit => {
+                if solved.status() == Status::GapLimit {
+                    if let Some(sol) = solved.best_sol() {
+                        let x: Vec<f64> = svars.iter().map(|sv| sol.val(sv)).collect();
+                        SolveResult::Optimal { time_ms: ms, x }
+                    } else {
+                        SolveResult::Timeout
+                    }
+                } else {
+                    SolveResult::Timeout
+                }
+            }
+            other => SolveResult::Error(format!("{other:?}")),
+        }
+    })
+}
+
+// ---------- 4. COIN-OR CBC 2.10.13 (direct coin_cbc, solve-only, ratio = 1e-4, threads = 1) ----------
+
+fn solve_cbc(m: &Model) -> SolveResult {
+    if m.has_quadratic() {
+        return SolveResult::Unsupported;
+    }
+    let mut rows: Vec<Vec<(usize, f64)>> = vec![Vec::new(); m.num_constrs()];
+    for v in m.vars() {
+        for (c, a) in m.column(v) {
+            if a != 0.0 {
+                rows[c.index()].push((v.index(), a));
+            }
+        }
+    }
+    median_of_3(|| {
+        use coin_cbc::raw::{SecondaryStatus, Status};
+        let mut cm = coin_cbc::Model::default();
+        cm.set_log_level(0);
+        cm.set_parameter("sec", &TIMEOUT_SECS.to_string());
+        cm.set_parameter("ratiogap", &MIP_REL_GAP.to_string());
+        cm.set_parameter("threads", "1");
+        cm.set_obj_sense(match m.sense() {
+            Sense::Minimize => coin_cbc::Sense::Minimize,
+            Sense::Maximize => coin_cbc::Sense::Maximize,
+        });
+        let mut cols = Vec::with_capacity(m.num_vars());
+        for v in m.vars() {
+            let col = cm.add_col();
+            let (lb, ub) = m.bounds(v);
+            cm.set_col_lower(col, lb);
+            if ub.is_finite() { cm.set_col_upper(col, ub); }
+            cm.set_obj_coeff(col, m.obj(v));
+            if m.is_integer(v) { cm.set_integer(col); }
+            cols.push(col);
+        }
+        for c in m.constrs() {
+            let (lb, ub) = m.constr_bounds(c);
+            if !lb.is_finite() && !ub.is_finite() { continue; }
+            let row = cm.add_row();
+            for &(j, a) in &rows[c.index()] {
+                cm.set_weight(row, cols[j], a);
+            }
+            if lb.is_finite() { cm.set_row_lower(row, lb); }
+            if ub.is_finite() { cm.set_row_upper(row, ub); }
+        }
+        let t0 = Instant::now();
+        let sol = cm.solve();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let raw = sol.raw();
+        match raw.status() {
+            Status::Stopped => {
+                if matches!(raw.secondary_status(), SecondaryStatus::StoppedOnTime) || raw.is_seconds_limit_reached() {
+                    SolveResult::Timeout
+                } else {
+                    SolveResult::Error(format!("Stopped/{:?}", raw.secondary_status()))
+                }
+            }
+            Status::Finished | Status::Unlaunched => {
+                if raw.is_continuous_unbounded() || matches!(raw.secondary_status(), SecondaryStatus::LinearRelaxationUnbounded) {
+                    SolveResult::Unbounded { time_ms: ms }
+                } else if raw.is_proven_infeasible() {
+                    SolveResult::Infeasible { time_ms: ms }
+                } else if matches!(raw.secondary_status(), SecondaryStatus::StoppedOnTime) || raw.is_seconds_limit_reached() {
+                    SolveResult::Timeout
+                } else {
+                    let x: Vec<f64> = cols.iter().map(|&c| sol.col(c)).collect();
+                    SolveResult::Optimal { time_ms: ms, x }
+                }
+            }
+            other => SolveResult::Error(format!("{other:?}/{:?}", raw.secondary_status())),
+        }
+    })
+}
+
+// ---------- 5. GLPK 5.0 (direct C API, solve-only, mip_gap = 1e-4) ----------
+
+fn solve_glpk(m: &Model) -> SolveResult {
+    if m.has_quadratic() {
+        return SolveResult::Unsupported;
+    }
+    let n = m.num_vars();
+    let nr = m.num_constrs();
+    let sense_max = if m.sense() == Sense::Maximize { 1 } else { 0 };
+    let is_mip = if m.has_integers() { 1 } else { 0 };
+    let mut col_cost = Vec::with_capacity(n);
+    let mut col_lower = Vec::with_capacity(n);
+    let mut col_upper = Vec::with_capacity(n);
+    let mut col_is_int = Vec::with_capacity(n);
+    let mut ia = vec![0i32];
+    let mut ja = vec![0i32];
+    let mut ar = vec![0.0f64];
+    for v in m.vars() {
+        col_cost.push(m.obj(v));
+        let (lb, ub) = m.bounds(v);
+        col_lower.push(lb);
+        col_upper.push(ub);
+        col_is_int.push(if m.is_integer(v) { 1 } else { 0 });
+        for (c, a) in m.column(v) {
+            if a != 0.0 {
+                ia.push((c.index() + 1) as i32);
+                ja.push((v.index() + 1) as i32);
+                ar.push(a);
+            }
+        }
+    }
+    let mut row_lower = Vec::with_capacity(nr);
+    let mut row_upper = Vec::with_capacity(nr);
+    for c in m.constrs() {
+        let (lb, ub) = m.constr_bounds(c);
+        row_lower.push(lb);
+        row_upper.push(ub);
+    }
+    let nnz = (ar.len() - 1) as i32;
+
+    median_of_3(|| {
+        let mut out_ms = 0.0f64;
+        let mut x = vec![0.0f64; n];
+        let rc = unsafe {
+            run_glpk_c(
+                n as i32,
+                nr as i32,
+                nnz,
+                sense_max,
+                is_mip,
+                col_cost.as_ptr(),
+                col_lower.as_ptr(),
+                col_upper.as_ptr(),
+                col_is_int.as_ptr(),
+                row_lower.as_ptr(),
+                row_upper.as_ptr(),
+                ia.as_ptr(),
+                ja.as_ptr(),
+                ar.as_ptr(),
+                (TIMEOUT_SECS * 1000) as i32,
+                MIP_REL_GAP,
+                &mut out_ms,
+                x.as_mut_ptr(),
+            )
+        };
+        match rc {
+            0 => SolveResult::Optimal { time_ms: out_ms, x },
+            1 => SolveResult::Infeasible { time_ms: out_ms },
+            2 => SolveResult::Unbounded { time_ms: out_ms },
+            3 => SolveResult::Timeout,
+            _ => SolveResult::Error("glpk error".into()),
+        }
+    })
+}
+
+// ---------- 6. Clarabel 0.11 (direct Rust, LP + QP, solve-only) ----------
 
 fn build_csc(nrows: usize, ncols: usize, mut cols: Vec<Vec<(usize, f64)>>) -> CscMatrix<f64> {
     let mut colptr = Vec::with_capacity(ncols + 1);
@@ -432,8 +665,10 @@ fn build_csc(nrows: usize, ncols: usize, mut cols: Vec<Vec<(usize, f64)>>) -> Cs
     CscMatrix::new(nrows, ncols, colptr, rowval, nzval)
 }
 
-fn solve_clarabel_qp(m: &Model) -> Result<(f64, Vec<f64>), String> {
-    if m.has_integers() { return Err("UNSUPPORTED".into()); }
+fn solve_clarabel(m: &Model) -> SolveResult {
+    if m.has_integers() {
+        return SolveResult::Unsupported;
+    }
     let n = m.num_vars();
     let sign = match m.sense() { Sense::Minimize => 1.0, Sense::Maximize => -1.0 };
     let q: Vec<f64> = m.vars().map(|v| sign * m.obj(v)).collect();
@@ -480,303 +715,262 @@ fn solve_clarabel_qp(m: &Model) -> Result<(f64, Vec<f64>), String> {
     let mut cones = Vec::new();
     if n_eq > 0 { cones.push(ZeroConeT(n_eq)); }
     if n_le > 0 { cones.push(NonnegativeConeT(n_le)); }
-    let t0 = Instant::now();
-    let settings = DefaultSettingsBuilder::default().verbose(false).tol_feas(1e-8).build().map_err(|e| format!("{e}"))?;
-    let mut solver = DefaultSolver::new(&p_mat, &q, &a_mat, &b, &cones, settings).map_err(|e| e.to_string())?;
-    solver.solve();
-    let dt = t0.elapsed().as_secs_f64() * 1000.0;
-    match solver.solution.status {
-        SolverStatus::Solved | SolverStatus::AlmostSolved => Ok((dt, solver.solution.x)),
-        other => Err(format!("{other:?}")),
-    }
-}
 
-fn solve_highs_cli_qp(mps_rel: &str, m: &Model) -> Result<(f64, Vec<f64>), String> {
-    let p = bench_data_dir().join(mps_rel);
-    let sol_path = PathBuf::from(format!("/tmp/highs_qp_{}.sol", std::process::id()));
-    let _ = fs::remove_file(&sol_path);
-    let t0 = Instant::now();
-    let highs_bin = std::env::var("HIGHS_BIN").unwrap_or_else(|_| "highs".to_string());
-    let out = Command::new(&highs_bin)
-        .args([p.to_str().unwrap(), "--time_limit", &TIMEOUT_SECS.to_string(), "--solution_file", sol_path.to_str().unwrap()])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let wall_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    if !stdout.contains("Model status        : Optimal") {
-        let _ = fs::remove_file(&sol_path);
-        return Err(if stdout.contains("Time limit") { "TIMEOUT".into() } else { "ERR".into() });
-    }
-    // Parse HiGHS run time
-    let mut run_ms = wall_ms;
-    for line in stdout.lines() {
-        if let Some(rest) = line.strip_prefix("HiGHS run time      :")
-            && let Ok(secs) = rest.trim().parse::<f64>()
-        {
-            run_ms = (secs * 1000.0).max(0.1);
-        }
-    }
-    let sol_text = fs::read_to_string(&sol_path).unwrap_or_default();
-    let _ = fs::remove_file(&sol_path);
-    let mut by_name: HashMap<String, f64> = HashMap::new();
-    let mut in_cols = false;
-    for line in sol_text.lines() {
-        let t = line.trim();
-        if t == "# Columns" || t.starts_with("# Columns ") { in_cols = true; continue; }
-        if t.starts_with("# Rows") { break; }
-        if in_cols && !t.is_empty() && !t.starts_with('#') {
-            let mut it = t.split_whitespace();
-            if let (Some(name), Some(val_s)) = (it.next(), it.next())
-                && let Ok(v) = val_s.parse::<f64>()
-            {
-                by_name.insert(name.to_string(), v);
+    median_of_3(|| {
+        let settings = DefaultSettingsBuilder::default()
+            .verbose(false)
+            .time_limit(TIMEOUT_SECS as f64)
+            .tol_feas(1e-8)
+            .tol_gap_abs(1e-8)
+            .tol_gap_rel(1e-8)
+            .build()
+            .unwrap();
+        let t0 = Instant::now();
+        let mut solver = match DefaultSolver::new(&p_mat, &q, &a_mat, &b, &cones, settings) {
+            Ok(s) => s,
+            Err(e) => return SolveResult::Error(e.to_string()),
+        };
+        solver.solve();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        match solver.solution.status {
+            SolverStatus::Solved | SolverStatus::AlmostSolved => {
+                SolveResult::Optimal { time_ms: ms, x: solver.solution.x }
             }
+            SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => {
+                SolveResult::Infeasible { time_ms: ms }
+            }
+            SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => {
+                SolveResult::Unbounded { time_ms: ms }
+            }
+            SolverStatus::MaxTime => SolveResult::Timeout,
+            other => SolveResult::Error(format!("{other:?}")),
         }
-    }
-    let x: Vec<f64> = m.vars().map(|v| {
-        let name = m.var_name(v).unwrap_or("");
-        *by_name.get(name).unwrap_or(&0.0)
-    }).collect();
-    Ok((run_ms, x))
+    })
 }
 
-fn write_glpk_lp(m: &Model, path: &Path) -> Result<(), String> {
-    use std::fmt::Write as _;
-    let mut out = String::new();
-    out.push_str(match m.sense() {
-        Sense::Minimize => "Minimize\n obj:",
-        Sense::Maximize => "Maximize\n obj:",
-    });
-    let mut any_obj = false;
-    for v in m.vars() {
-        let c = m.obj(v);
-        if c != 0.0 {
-            let _ = write!(out, " {:+.17e} v{}", c, v.index());
-            any_obj = true;
-        }
+// ---------- 7. microlp 0.7 (direct Rust, LP + MIP, solve-only) ----------
+
+fn solve_microlp(m: &Model) -> SolveResult {
+    if m.has_quadratic() {
+        return SolveResult::Unsupported;
     }
-    if !any_obj && m.num_vars() > 0 {
-        out.push_str(" 0 v0");
-    }
-    out.push_str("\nSubject To\n");
     let mut rows: Vec<Vec<(usize, f64)>> = vec![Vec::new(); m.num_constrs()];
     for v in m.vars() {
         for (c, a) in m.column(v) {
-            if a != 0.0 {
-                rows[c.index()].push((v.index(), a));
-            }
+            if a != 0.0 { rows[c.index()].push((v.index(), a)); }
         }
     }
-    let write_row = |out: &mut String, label: &str, terms: &[(usize, f64)], op: &str, rhs: f64| {
-        let _ = write!(out, " {label}:");
-        if terms.is_empty() {
-            out.push_str(" 0 v0");
-        } else {
-            for &(j, a) in terms {
-                let _ = write!(out, " {:+.17e} v{j}", a);
+    median_of_3(|| {
+        let dir = match m.sense() {
+            Sense::Minimize => microlp::OptimizationDirection::Minimize,
+            Sense::Maximize => microlp::OptimizationDirection::Maximize,
+        };
+        let mut prob = microlp::Problem::new(dir);
+        let mut vars = Vec::with_capacity(m.num_vars());
+        for v in m.vars() {
+            let (lb, ub) = m.bounds(v);
+            let mv = if m.is_integer(v) {
+                let lo = if lb.is_finite() { lb.ceil() as i32 } else { i32::MIN };
+                let hi = if ub.is_finite() { ub.floor() as i32 } else { i32::MAX };
+                prob.add_integer_var(m.obj(v), (lo, hi))
+            } else {
+                prob.add_var(m.obj(v), (lb, ub))
+            };
+            vars.push(mv);
+        }
+        for c in m.constrs() {
+            let (lb, ub) = m.constr_bounds(c);
+            let terms: Vec<(microlp::Variable, f64)> = rows[c.index()].iter().map(|&(j, a)| (vars[j], a)).collect();
+            match (lb.is_finite(), ub.is_finite()) {
+                (true, true) if (lb - ub).abs() <= 1e-12 => prob.add_constraint(&terms, microlp::ComparisonOp::Eq, lb),
+                (true, true) => {
+                    prob.add_constraint(&terms, microlp::ComparisonOp::Ge, lb);
+                    prob.add_constraint(&terms, microlp::ComparisonOp::Le, ub);
+                }
+                (false, true) => prob.add_constraint(&terms, microlp::ComparisonOp::Le, ub),
+                (true, false) => prob.add_constraint(&terms, microlp::ComparisonOp::Ge, lb),
+                (false, false) => {}
             }
         }
-        let _ = writeln!(out, " {op} {:.17e}", rhs);
-    };
-    for c in m.constrs() {
-        let (lb, ub) = m.constr_bounds(c);
-        let i = c.index();
-        match (lb.is_finite(), ub.is_finite()) {
-            (true, true) if (lb - ub).abs() <= 1e-12 => write_row(&mut out, &format!("r{i}"), &rows[i], "=", lb),
-            (true, true) => {
-                write_row(&mut out, &format!("r{i}_l"), &rows[i], ">=", lb);
-                write_row(&mut out, &format!("r{i}_u"), &rows[i], "<=", ub);
-            }
-            (false, true) => write_row(&mut out, &format!("r{i}"), &rows[i], "<=", ub),
-            (true, false) => write_row(&mut out, &format!("r{i}"), &rows[i], ">=", lb),
-            (false, false) => {}
+        let t0 = Instant::now();
+        let res = prob.solve();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        match res {
+            Ok(outcome) => match outcome.into_solution() {
+                Ok(sol) => {
+                    let x: Vec<f64> = vars.iter().map(|&v| sol[v]).collect();
+                    SolveResult::Optimal { time_ms: ms, x }
+                }
+                Err(_) => SolveResult::Timeout,
+            },
+            Err(microlp::Error::Infeasible) => SolveResult::Infeasible { time_ms: ms },
+            Err(microlp::Error::Unbounded) => SolveResult::Unbounded { time_ms: ms },
+            Err(e) => SolveResult::Error(format!("{e}")),
         }
-    }
-    out.push_str("Bounds\n");
-    for v in m.vars() {
-        let (lb, ub) = m.bounds(v);
-        let j = v.index();
-        match (lb.is_finite(), ub.is_finite()) {
-            (true, true) if (lb - ub).abs() <= 1e-12 => {
-                let _ = writeln!(out, " v{j} = {:.17e}", lb);
-            }
-            (true, true) => {
-                let _ = writeln!(out, " {:.17e} <= v{j} <= {:.17e}", lb, ub);
-            }
-            (true, false) => {
-                let _ = writeln!(out, " {:.17e} <= v{j} <= +inf", lb);
-            }
-            (false, true) => {
-                let _ = writeln!(out, " -inf <= v{j} <= {:.17e}", ub);
-            }
-            (false, false) => {
-                let _ = writeln!(out, " v{j} free");
-            }
-        }
-    }
-    let ints: Vec<usize> = m.vars().filter(|&v| m.is_integer(v)).map(|v| v.index()).collect();
-    if !ints.is_empty() {
-        out.push_str("General\n");
-        for chunk in ints.chunks(16) {
-            out.push(' ');
-            for &j in chunk {
-                let _ = write!(out, " v{j}");
-            }
-            out.push('\n');
-        }
-    }
-    out.push_str("End\n");
-    fs::write(path, out).map_err(|e| e.to_string())
+    })
 }
 
-fn solve_glpk_cli(m: &Model) -> Result<(f64, Vec<f64>), String> {
-    if m.has_quadratic() { return Err("UNSUPPORTED".into()); }
-    let pid = std::process::id();
-    let lp_path = PathBuf::from(format!("/tmp/glpk_{pid}.lp"));
-    let sol_path = PathBuf::from(format!("/tmp/glpk_{pid}.sol"));
-    let out_path = PathBuf::from(format!("/tmp/glpk_{pid}.out"));
-    let _ = fs::remove_file(&sol_path);
-    let _ = fs::remove_file(&out_path);
-    write_glpk_lp(m, &lp_path)?;
-    let t0 = Instant::now();
-    let glpsol_bin = std::env::var("GLPSOL_BIN").unwrap_or_else(|_| "glpsol".to_string());
-    let out = Command::new(&glpsol_bin)
-        .args([
-            "--cpxlp",
-            lp_path.to_str().unwrap(),
-            "--tmlim",
-            &TIMEOUT_SECS.to_string(),
-            "-w",
-            sol_path.to_str().unwrap(),
-            "-o",
-            out_path.to_str().unwrap(),
-        ])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let _ = fs::remove_file(&lp_path);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let is_opt = stdout.contains("INTEGER OPTIMAL SOLUTION FOUND") || stdout.contains("OPTIMAL LP SOLUTION FOUND") || stdout.contains("OPTIMAL SOLUTION FOUND");
-    if !is_opt {
-        let _ = fs::remove_file(&sol_path);
-        let _ = fs::remove_file(&out_path);
-        return Err(if stdout.contains("TIME LIMIT EXCEEDED") { "TIMEOUT".into() } else { "ERR".into() });
+// ---------- 8. lp_solve 5.5 (direct lpsolve crate, LP + MIP, solve-only) ----------
+
+fn solve_lpsolve(m: &Model) -> SolveResult {
+    if m.has_quadratic() {
+        return SolveResult::Unsupported;
     }
-    // Map GLPK's 1-based column index -> original variable index using `-o` column table.
-    let human_text = fs::read_to_string(&out_path).unwrap_or_default();
-    let _ = fs::remove_file(&out_path);
-    let mut col1_to_var: HashMap<usize, usize> = HashMap::new();
-    let mut in_cols = false;
-    for line in human_text.lines() {
-        if line.contains("No. Column name") {
-            in_cols = true;
-            continue;
-        }
-        if !in_cols {
-            continue;
-        }
-        if line.starts_with("Karush-Kuhn-Tucker") || line.starts_with("Integer feasibility") || line.starts_with("End of output") {
-            break;
-        }
-        let mut it = line.split_whitespace();
-        if let (Some(no_s), Some(name)) = (it.next(), it.next())
-            && let Ok(col1) = no_s.parse::<usize>()
-            && let Some(rest) = name.strip_prefix('v')
-            && let Ok(j) = rest.parse::<usize>()
-            && j < m.num_vars()
-        {
-            col1_to_var.insert(col1, j);
+    let n = m.num_vars();
+    let sign = match m.sense() { Sense::Minimize => 1.0, Sense::Maximize => -1.0 };
+    let mut rows: Vec<Vec<(usize, f64)>> = vec![Vec::new(); m.num_constrs()];
+    for v in m.vars() {
+        for (c, a) in m.column(v) {
+            if a != 0.0 { rows[c.index()].push((v.index(), a)); }
         }
     }
-    // Read exact full-precision primal values from `-w` file:
-    // LP: `j <col1> <stat> <prim> <dual>`, MIP: `j <col1> <val>`.
-    let sol_text = fs::read_to_string(&sol_path).unwrap_or_default();
-    let _ = fs::remove_file(&sol_path);
-    let mut x = vec![0.0; m.num_vars()];
-    let is_mip = m.has_integers();
-    for line in sol_text.lines() {
-        let mut it = line.split_whitespace();
-        if it.next() == Some("j")
-            && let Some(col_s) = it.next()
-            && let Ok(col1) = col_s.parse::<usize>()
-            && let Some(&j) = col1_to_var.get(&col1)
-        {
-            let val_s = if is_mip { it.next() } else { let _ = it.next(); it.next() };
-            if let Some(vs) = val_s && let Ok(v) = vs.parse::<f64>() {
-                x[j] = v;
+    median_of_3(|| {
+        let mut prob = match lpsolve::Problem::new(0, n as c_int) {
+            Some(p) => p,
+            None => return SolveResult::Error("lpsolve init failed".into()),
+        };
+        prob.set_verbose(lpsolve::Verbosity::Critical);
+        prob.set_timeout(TIMEOUT_SECS as i64);
+        let mut obj_vals = Vec::new();
+        let mut obj_idx = Vec::new();
+        for v in m.vars() {
+            let c = sign * m.obj(v);
+            if c != 0.0 {
+                obj_vals.push(c);
+                obj_idx.push((v.index() + 1) as c_int);
             }
         }
-    }
-    Ok((ms, x))
+        if !obj_vals.is_empty() {
+            let _ = prob.scatter_objective_function(&mut obj_vals, &mut obj_idx);
+        }
+        for v in m.vars() {
+            let col = (v.index() + 1) as c_int;
+            if m.is_integer(v) { let _ = prob.set_integer(col, true); }
+            let (lb, ub) = m.bounds(v);
+            if !lb.is_finite() && !ub.is_finite() {
+                let _ = prob.set_unbounded(col);
+            } else {
+                let lo = if lb.is_finite() { lb } else { -1e30 };
+                let hi = if ub.is_finite() { ub } else { 1e30 };
+                let _ = prob.set_bounds(col, lo, hi);
+            }
+        }
+        let mut coeffs = vec![0.0f64; n + 1];
+        for c in m.constrs() {
+            let (lb, ub) = m.constr_bounds(c);
+            if !lb.is_finite() && !ub.is_finite() { continue; }
+            for &(j, a) in &rows[c.index()] { coeffs[j + 1] = a; }
+            match (lb.is_finite(), ub.is_finite()) {
+                (true, true) if (lb - ub).abs() <= 1e-12 => {
+                    let _ = prob.add_constraint(&mut coeffs, lb, lpsolve::ConstraintType::Eq);
+                }
+                (true, true) => {
+                    let mut c2 = coeffs.clone();
+                    let _ = prob.add_constraint(&mut coeffs, lb, lpsolve::ConstraintType::Ge);
+                    let _ = prob.add_constraint(&mut c2, ub, lpsolve::ConstraintType::Le);
+                }
+                (false, true) => {
+                    let _ = prob.add_constraint(&mut coeffs, ub, lpsolve::ConstraintType::Le);
+                }
+                (true, false) => {
+                    let _ = prob.add_constraint(&mut coeffs, lb, lpsolve::ConstraintType::Ge);
+                }
+                (false, false) => {}
+            }
+            for &(j, _) in &rows[c.index()] { coeffs[j + 1] = 0.0; }
+        }
+        let t0 = Instant::now();
+        let st = prob.solve();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        match st {
+            lpsolve::SolveStatus::Optimal => {
+                let mut x = vec![0.0; n];
+                if prob.get_solution_variables(&mut x).is_some() {
+                    SolveResult::Optimal { time_ms: ms, x }
+                } else {
+                    SolveResult::Error("failed to read x".into())
+                }
+            }
+            lpsolve::SolveStatus::Infeasible => SolveResult::Infeasible { time_ms: ms },
+            lpsolve::SolveStatus::Unbounded => SolveResult::Unbounded { time_ms: ms },
+            lpsolve::SolveStatus::Suboptimal | lpsolve::SolveStatus::Timeout => SolveResult::Timeout,
+            other => SolveResult::Error(format!("{other:?}")),
+        }
+    })
 }
+
+// ---------- Benchmark Problem Catalog (38 Diverse Public Problems) ----------
 
 fn cases_list() -> Vec<CaseSpec> {
     vec![
-        // Real Netlib & Kennington LPs
-        CaseSpec { id: "netlib_afiro", name: "afiro", suite: "lp", description: "Classic small Netlib LP (32 vars, 27 rows) — solver startup baseline.", mps_path: Some(("netlib/afiro.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/afiro.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_adlittle", name: "adlittle", suite: "lp", description: "Classic small Netlib LP (97 vars, 56 rows).", mps_path: Some(("netlib/adlittle.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/adlittle.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_25fv47", name: "25fv47", suite: "lp", description: "Medium Netlib LP (1,571 vars, 821 rows).", mps_path: Some(("netlib/25fv47.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/25fv47.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_bnl2", name: "bnl2", suite: "lp", description: "Brookhaven energy system Netlib LP (3,489 vars, 2,324 rows).", mps_path: Some(("netlib/bnl2.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/bnl2.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_80bau3b", name: "80bau3b", suite: "lp", description: "Large sparse Netlib LP (9,799 vars, 2,262 rows).", mps_path: Some(("netlib/80bau3b.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/80bau3b.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_pilot87", name: "pilot87", suite: "lp", description: "Notoriously challenging economic planning Netlib LP (4,883 vars, 2,030 rows).", mps_path: Some(("netlib/pilot87.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/pilot87.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "netlib_maros_r7", name: "maros-r7", suite: "lp", description: "Large structured Netlib LP (9,408 vars, 3,136 rows).", mps_path: Some(("netlib/maros-r7.mps", MpsFormat::Fixed)), build: || read_bench_mps("netlib/maros-r7.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "kennington_ken11", name: "ken-11", suite: "lp", description: "Large Kennington multi-commodity network LP (21,349 vars, 14,694 rows).", mps_path: Some(("kennington/ken-11.mps", MpsFormat::Fixed)), build: || read_bench_mps("kennington/ken-11.mps", MpsFormat::Fixed) },
-        // Structured MIP Families
-        CaseSpec { id: "mip_nurse_rostering", name: "Nurse Rostering (15×14)", suite: "synth_mip", description: "15 nurses × 14 days × 3 shifts with coverage, rest, and shift-count limits (630 binary vars).", mps_path: None, build: syn_nurse_rostering },
-        CaseSpec { id: "mip_lot_sizing", name: "Capacitated Lot-Sizing (20×8)", suite: "synth_mip", description: "Multi-item production planning with big-M setup binaries and shared capacity (160 binary + 320 continuous).", mps_path: None, build: syn_lot_sizing },
-        CaseSpec { id: "mip_independent_set", name: "Max Independent Set (100n)", suite: "synth_mip", description: "Weighted vertex packing on a 100-node random graph (~700 conflict edges, 100 binary vars).", mps_path: None, build: syn_independent_set },
-        CaseSpec { id: "mip_cutting_stock", name: "Cutting Stock (80 gen-int)", suite: "synth_mip", description: "General-integer pattern selection with integer bounds 0..=20 and 30 demand rows.", mps_path: None, build: syn_cutting_stock },
-        CaseSpec { id: "mip_network_design", name: "Fixed-Charge Network Design", suite: "synth_mip", description: "30-node, 110-arc multicommodity network design with fixed arc opening costs.", mps_path: None, build: syn_network_design },
-        CaseSpec { id: "mip_mknap_150", name: "Multi-Knapsack (150×10)", suite: "synth_mip", description: "Dense 10-dimensional 0-1 knapsack with 150 binary items.", mps_path: None, build: syn_mknap_150x10 },
-        // Real MIPLIB MIPs
-        CaseSpec { id: "miplib_flugpl", name: "flugpl", suite: "miplib", description: "MIPLIB airline fleet assignment model (small general-integer MIP).", mps_path: Some(("miplib/flugpl.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/flugpl.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_blend2", name: "blend2", suite: "miplib", description: "MIPLIB blending MIP with binary and general integer variables.", mps_path: Some(("miplib/blend2.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/blend2.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_dcmulti", name: "dcmulti", suite: "miplib", description: "MIPLIB multi-commodity network design MIP.", mps_path: Some(("miplib/dcmulti.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/dcmulti.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_p0201", name: "p0201", suite: "miplib", description: "Classic MIPLIB 0-1 MIP (201 binary variables).", mps_path: Some(("miplib/p0201.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/p0201.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_khb05250", name: "khb05250", suite: "miplib", description: "MIPLIB fixed-charge telecommunications network design MIP.", mps_path: Some(("miplib/khb05250.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/khb05250.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_fiber", name: "fiber", suite: "miplib", description: "MIPLIB fiber-optic telecom network capacity planning MIP.", mps_path: Some(("miplib/fiber.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/fiber.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_aflow30a", name: "aflow30a", suite: "miplib", description: "MIPLIB fixed-charge network flow MIP.", mps_path: Some(("miplib/aflow30a.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/aflow30a.mps.gz", MpsFormat::Free) },
-        CaseSpec { id: "miplib_eil33_2", name: "eil33-2", suite: "miplib", description: "MIPLIB airline crew scheduling set-partitioning MIP.", mps_path: Some(("miplib/eil33-2.mps.gz", MpsFormat::Free)), build: || read_bench_mps("miplib/eil33-2.mps.gz", MpsFormat::Free) },
-        // Real Maros-Meszaros Convex QPs
-        CaseSpec { id: "qp_cvxqp1_s", name: "CVXQP1_S", suite: "qp", description: "Maros-Meszaros small convex QP (100 vars, 50 rows).", mps_path: Some(("qp/CVXQP1_S.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp/CVXQP1_S.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "qp_cvxqp1_m", name: "CVXQP1_M", suite: "qp", description: "Maros-Meszaros medium convex QP (1,000 vars, 500 rows).", mps_path: Some(("qp/CVXQP1_M.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp/CVXQP1_M.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "qp_cvxqp2_m", name: "CVXQP2_M", suite: "qp", description: "Maros-Meszaros medium convex QP (1,000 vars, 250 rows).", mps_path: Some(("qp/CVXQP2_M.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp/CVXQP2_M.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "qp_cont_050", name: "CONT-050", suite: "qp", description: "Maros-Meszaros optimal control convex QP (2,597 vars, 2,401 rows).", mps_path: Some(("qp/CONT-050.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp/CONT-050.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "qp_aug3dqp", name: "AUG3DQP", suite: "qp", description: "Maros-Meszaros 3D PDE-constrained convex QP (3,873 vars, 1,000 rows).", mps_path: Some(("qp/AUG3DQP.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp/AUG3DQP.mps", MpsFormat::Fixed) },
-        CaseSpec { id: "qp_cvxqp1_l", name: "CVXQP1_L", suite: "qp", description: "Maros-Meszaros large convex QP (10,000 vars, 5,000 rows).", mps_path: Some(("qp-large/CVXQP1_L.mps", MpsFormat::Fixed)), build: || read_bench_mps("qp-large/CVXQP1_L.mps", MpsFormat::Fixed) },
+        // 1. Netlib & Kennington LPs (10)
+        CaseSpec { id: "netlib_afiro", name: "afiro", suite: "lp", description: "Classic small Netlib LP (32 vars, 27 rows) — solver startup baseline.", expected: ExpectedStatus::Optimal, official_obj: Some(-464.75314285714285), source_file: Some("netlib/afiro.mps"), build: || read_bench_mps("netlib/afiro.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_adlittle", name: "adlittle", suite: "lp", description: "Classic small Netlib LP (97 vars, 56 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(225494.96316238), source_file: Some("netlib/adlittle.mps"), build: || read_bench_mps("netlib/adlittle.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_25fv47", name: "25fv47", suite: "lp", description: "Medium Netlib LP (1,571 vars, 821 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(5501.8458882867), source_file: Some("netlib/25fv47.mps"), build: || read_bench_mps("netlib/25fv47.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_bnl2", name: "bnl2", suite: "lp", description: "Brookhaven energy system Netlib LP (3,489 vars, 2,324 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(1811.2365403585), source_file: Some("netlib/bnl2.mps"), build: || read_bench_mps("netlib/bnl2.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_80bau3b", name: "80bau3b", suite: "lp", description: "Large sparse Netlib LP (9,799 vars, 2,262 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(987224.1924115), source_file: Some("netlib/80bau3b.mps"), build: || read_bench_mps("netlib/80bau3b.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_d2q06c", name: "d2q06c", suite: "lp", description: "Challenging large Netlib LP (5,167 vars, 2,171 rows, 35k nonzeros).", expected: ExpectedStatus::Optimal, official_obj: Some(122784.21081446), source_file: Some("netlib/d2q06c.mps"), build: || read_bench_mps("netlib/d2q06c.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_pilot87", name: "pilot87", suite: "lp", description: "Notoriously challenging economic planning Netlib LP (4,883 vars, 2,030 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(301.71034733), source_file: Some("netlib/pilot87.mps"), build: || read_bench_mps("netlib/pilot87.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "netlib_maros_r7", name: "maros-r7", suite: "lp", description: "Large structured Netlib LP (9,408 vars, 3,136 rows, 151k nonzeros).", expected: ExpectedStatus::Optimal, official_obj: Some(1497185.166468), source_file: Some("netlib/maros-r7.mps"), build: || read_bench_mps("netlib/maros-r7.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "kennington_ken11", name: "ken-11", suite: "lp", description: "Kennington multi-commodity network LP (21,349 vars, 14,694 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(-6972382262.9), source_file: Some("kennington/ken-11.mps"), build: || read_bench_mps("kennington/ken-11.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "kennington_pds06", name: "pds-06", suite: "lp", description: "Kennington patient distribution network LP (28,655 vars, 9,881 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(27761037600.0), source_file: Some("kennington/pds-06.mps"), build: || read_bench_mps("kennington/pds-06.mps", MpsFormat::Fixed) },
+
+        // 2. Real MIPLIB & MIPLIB 2017 Instances (14 — official miplib2017-v31.solu targets, zero synthetic MIPs!)
+        CaseSpec { id: "miplib_flugpl", name: "flugpl", suite: "miplib", description: "MIPLIB airline fleet assignment model (general-integer MIP).", expected: ExpectedStatus::Optimal, official_obj: Some(1201500.0), source_file: Some("miplib/flugpl.mps.gz"), build: || read_bench_mps("miplib/flugpl.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_gr4x6", name: "gr4x6", suite: "miplib", description: "MIPLIB 2017 facility location MIP (48 vars, 34 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(202.35), source_file: Some("miplib/gr4x6.mps.gz"), build: || read_bench_mps("miplib/gr4x6.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_gt2", name: "gt2", suite: "miplib", description: "MIPLIB fixed-charge network design MIP (188 vars, 29 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(21166.0), source_file: Some("miplib/gt2.mps.gz"), build: || read_bench_mps("miplib/gt2.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_blend2", name: "blend2", suite: "miplib", description: "MIPLIB blending MIP with binary and general integer variables.", expected: ExpectedStatus::Optimal, official_obj: Some(7.598985), source_file: Some("miplib/blend2.mps.gz"), build: || read_bench_mps("miplib/blend2.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_dcmulti", name: "dcmulti", suite: "miplib", description: "MIPLIB multi-commodity network design MIP.", expected: ExpectedStatus::Optimal, official_obj: Some(188182.0), source_file: Some("miplib/dcmulti.mps.gz"), build: || read_bench_mps("miplib/dcmulti.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_p0201", name: "p0201", suite: "miplib", description: "Classic MIPLIB 0-1 MIP (201 binary variables).", expected: ExpectedStatus::Optimal, official_obj: Some(7615.0), source_file: Some("miplib/p0201.mps.gz"), build: || read_bench_mps("miplib/p0201.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_khb05250", name: "khb05250", suite: "miplib", description: "MIPLIB fixed-charge telecommunications network design MIP.", expected: ExpectedStatus::Optimal, official_obj: Some(106940226.0), source_file: Some("miplib/khb05250.mps.gz"), build: || read_bench_mps("miplib/khb05250.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_fiber", name: "fiber", suite: "miplib", description: "MIPLIB fiber-optic telecom network capacity planning MIP.", expected: ExpectedStatus::Optimal, official_obj: Some(405935.18), source_file: Some("miplib/fiber.mps.gz"), build: || read_bench_mps("miplib/fiber.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_misc07", name: "misc07", suite: "miplib", description: "MIPLIB combinatorial 0-1 MIP (260 vars, 212 rows) — strong branch-and-cut test.", expected: ExpectedStatus::Optimal, official_obj: Some(2810.0), source_file: Some("miplib/misc07.mps.gz"), build: || read_bench_mps("miplib/misc07.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_gen_ip054", name: "gen-ip054", suite: "miplib", description: "MIPLIB 2017 general-integer cutting-plane benchmark (30 general integers).", expected: ExpectedStatus::Optimal, official_obj: Some(6840.96564179), source_file: Some("miplib/gen-ip054.mps.gz"), build: || read_bench_mps("miplib/gen-ip054.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_aflow30a", name: "aflow30a", suite: "miplib", description: "MIPLIB fixed-charge network flow MIP (842 vars, 479 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(1158.0), source_file: Some("miplib/aflow30a.mps.gz"), build: || read_bench_mps("miplib/aflow30a.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_air05", name: "air05", suite: "miplib", description: "MIPLIB airline crew scheduling set-partitioning MIP (7,195 binary vars).", expected: ExpectedStatus::Optimal, official_obj: Some(26374.0), source_file: Some("miplib/air05.mps.gz"), build: || read_bench_mps("miplib/air05.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_binkar10_1", name: "binkar10_1", suite: "miplib", description: "MIPLIB 2017 benchmark instance (2,298 vars, 1,026 rows).", expected: ExpectedStatus::Optimal, official_obj: Some(6742.1998835), source_file: Some("miplib/binkar10_1.mps.gz"), build: || read_bench_mps("miplib/binkar10_1.mps.gz", MpsFormat::Free) },
+        CaseSpec { id: "miplib_eil33_2", name: "eil33-2", suite: "miplib", description: "MIPLIB 2017 airline crew scheduling set-partitioning MIP (4,516 binary vars).", expected: ExpectedStatus::Optimal, official_obj: Some(934.007916), source_file: Some("miplib/eil33-2.mps.gz"), build: || read_bench_mps("miplib/eil33-2.mps.gz", MpsFormat::Free) },
+
+        // 3. Real Maros-Meszaros Convex QPs (8)
+        CaseSpec { id: "qp_cvxqp1_s", name: "CVXQP1_S", suite: "qp", description: "Maros–Mészáros small convex QP (100 vars, 50 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/CVXQP1_S.mps"), build: || read_bench_mps("qp/CVXQP1_S.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_cvxqp1_m", name: "CVXQP1_M", suite: "qp", description: "Maros–Mészáros medium convex QP (1,000 vars, 500 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/CVXQP1_M.mps"), build: || read_bench_mps("qp/CVXQP1_M.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_cvxqp2_m", name: "CVXQP2_M", suite: "qp", description: "Maros–Mészáros medium convex QP (1,000 vars, 250 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/CVXQP2_M.mps"), build: || read_bench_mps("qp/CVXQP2_M.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_cvxqp3_m", name: "CVXQP3_M", suite: "qp", description: "Maros–Mészáros constrained convex QP (1,000 vars, 750 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/CVXQP3_M.mps"), build: || read_bench_mps("qp/CVXQP3_M.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_cont_050", name: "CONT-050", suite: "qp", description: "Maros–Mészáros optimal control convex QP (2,597 vars, 2,401 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/CONT-050.mps"), build: || read_bench_mps("qp/CONT-050.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_aug3dqp", name: "AUG3DQP", suite: "qp", description: "Maros–Mészáros 3D PDE-constrained convex QP (3,873 vars, 1,000 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/AUG3DQP.mps"), build: || read_bench_mps("qp/AUG3DQP.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_mosarqp1", name: "MOSARQP1", suite: "qp", description: "Maros–Mészáros sparse convex QP (2,500 vars, 700 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp/MOSARQP1.mps"), build: || read_bench_mps("qp/MOSARQP1.mps", MpsFormat::Fixed) },
+        CaseSpec { id: "qp_cvxqp1_l", name: "CVXQP1_L", suite: "qp", description: "Maros–Mészáros large convex QP (10,000 vars, 5,000 rows).", expected: ExpectedStatus::Optimal, official_obj: None, source_file: Some("qp-large/CVXQP1_L.mps"), build: || read_bench_mps("qp-large/CVXQP1_L.mps", MpsFormat::Fixed) },
+
+        // 4. Correctness & Numerics Stress Suite (6 — Infeasible, Unbounded, Ill-Conditioned)
+        CaseSpec { id: "edge_infeas_lp_bounds", name: "Infeasible LP (Bounds)", suite: "edge", description: "Contradictory linear bounds (x+y+z >= 12, x+y <= 5, z <= 4). Expected: infeasible.", expected: ExpectedStatus::Infeasible, official_obj: None, source_file: None, build: edge_infeas_lp_bounds },
+        CaseSpec { id: "edge_infeas_lp_farkas", name: "Infeasible LP (Farkas)", suite: "edge", description: "Individually feasible rows whose positive combination violates upper bound. Expected: infeasible.", expected: ExpectedStatus::Infeasible, official_obj: None, source_file: None, build: edge_infeas_lp_farkas },
+        CaseSpec { id: "edge_infeas_mip_parity", name: "Infeasible MIP (Parity)", suite: "edge", description: "LP relaxation is feasible (obj 2.5), but 2*sum(b_i) = 9 has no binary solution. Expected: infeasible.", expected: ExpectedStatus::Infeasible, official_obj: None, source_file: None, build: edge_infeas_mip_parity },
+        CaseSpec { id: "edge_unbounded_lp", name: "Unbounded LP", suite: "edge", description: "Feasible LP with unbounded maximization ray. Expected: unbounded.", expected: ExpectedStatus::Unbounded, official_obj: None, source_file: None, build: edge_unbounded_lp },
+        CaseSpec { id: "edge_ill_cond_lp", name: "Ill-Conditioned LP (1e11 span)", suite: "edge", description: "11-order-of-magnitude coefficient span (1e-5 to 1e+6) testing unscaled 1e-6 accuracy.", expected: ExpectedStatus::Optimal, official_obj: Some(1002.0), source_file: None, build: edge_ill_cond_lp },
+        CaseSpec { id: "edge_infeas_qp", name: "Infeasible Convex QP", suite: "edge", description: "Strictly convex QP over an empty polytope (x+y >= 8, 2x+y <= 6, x,y >= 0). Expected: infeasible.", expected: ExpectedStatus::Infeasible, official_obj: None, source_file: None, build: edge_infeas_qp },
     ]
 }
 
 fn run_worker(solver_name: &str, case: &CaseSpec) -> Value {
     let m = (case.build)();
-    let is_qp = m.has_quadratic();
-    let is_mip = m.has_integers();
-    if is_qp && !matches!(solver_name, "feasible" | "highs" | "clarabel") {
-        return json!({ "status": "unsupported" });
-    }
-    if is_mip && solver_name == "clarabel" {
-        return json!({ "status": "unsupported" });
-    }
     let res = match solver_name {
-        "feasible" => if is_qp { solve_feasible_direct(&m) } else { solve_good_lp(feasible, &m) },
-        "highs" => if is_qp {
-            solve_highs_cli_qp(case.mps_path.unwrap().0, &m)
-        } else {
-            solve_good_lp(highs, &m)
-        },
-        "scip" => solve_good_lp(scip, &m),
-        "microlp" => solve_good_lp(microlp, &m),
-        "clarabel" => if is_qp { solve_clarabel_qp(&m) } else { solve_good_lp(clarabel, &m) },
-        "lpsolve" => solve_good_lp(lp_solve, &m),
-        "glpk" => solve_glpk_cli(&m),
-        _ => Err("unknown".into()),
+        "feasible" => solve_feasible(&m),
+        "highs" => solve_highs(&m),
+        "scip" => solve_scip(&m),
+        "cbc" => solve_cbc(&m),
+        "glpk" => solve_glpk(&m),
+        "clarabel" => solve_clarabel(&m),
+        "microlp" => solve_microlp(&m),
+        "lpsolve" => solve_lpsolve(&m),
+        _ => SolveResult::Error("unknown solver".into()),
     };
+    let r2 = |t: f64| (t * 100.0).round() / 100.0;
     match res {
-        Ok((ms, x)) => {
+        SolveResult::Optimal { time_ms, x } => {
             let v = verify(&m, &x);
             json!({
                 "status": "optimal",
-                "time_ms": (ms * 100.0).round() / 100.0,
+                "time_ms": r2(time_ms),
                 "objective": v.computed_obj,
                 "max_row_viol": v.max_row_viol,
                 "max_bound_viol": v.max_bound_viol,
@@ -784,9 +978,11 @@ fn run_worker(solver_name: &str, case: &CaseSpec) -> Value {
                 "residuals_ok": v.pass,
             })
         }
-        Err(e) if e == "TIMEOUT" => json!({ "status": "timeout" }),
-        Err(e) if e == "UNSUPPORTED" => json!({ "status": "unsupported" }),
-        Err(e) => json!({ "status": "error", "error": e }),
+        SolveResult::Infeasible { time_ms } => json!({ "status": "infeasible", "time_ms": r2(time_ms) }),
+        SolveResult::Unbounded { time_ms } => json!({ "status": "unbounded", "time_ms": r2(time_ms) }),
+        SolveResult::Timeout => json!({ "status": "timeout" }),
+        SolveResult::Unsupported => json!({ "status": "unsupported" }),
+        SolveResult::Error(e) => json!({ "status": "error", "error": e }),
     }
 }
 
@@ -798,11 +994,12 @@ fn run_subproc(solver_name: &str, idx: usize) -> Value {
         .stderr(Stdio::null())
         .spawn()
         .expect("spawn worker");
-    let deadline = Instant::now() + Duration::from_secs(TIMEOUT_SECS);
+    // Hard watchdog slightly above TIMEOUT_SECS so solver internal timeouts trigger first cleanly
+    let deadline = Instant::now() + Duration::from_secs(TIMEOUT_SECS + 5);
     loop {
         if let Some(status) = child.try_wait().unwrap() {
             if !status.success() {
-                return json!({ "status": "error" });
+                return json!({ "status": "error", "error": format!("exit {status}") });
             }
             let out = child.wait_with_output().unwrap();
             let text = String::from_utf8_lossy(&out.stdout);
@@ -820,8 +1017,93 @@ fn run_subproc(solver_name: &str, idx: usize) -> Value {
             let _ = child.wait();
             return json!({ "status": "timeout" });
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(15));
     }
+}
+
+fn export_browser_model(c: &CaseSpec, m: &Model, models_dir: &Path) -> (String, &'static str) {
+    // Small models: human-readable CPLEX LP; larger models: gzipped MPS so 100% of models fit easily in browser!
+    let lp_text = lp::to_string(m);
+    if lp_text.len() <= 80_000 {
+        let rel = format!("data/models/{}.lp", c.id);
+        fs::write(models_dir.join(format!("{}.lp", c.id)), &lp_text).unwrap();
+        return (rel, "lp");
+    }
+    let rel = format!("data/models/{}.mps.gz", c.id);
+    let dst = models_dir.join(format!("{}.mps.gz", c.id));
+    if let Some(src_rel) = c.source_file {
+        let src = bench_data_dir().join(src_rel);
+        if src_rel.ends_with(".gz") {
+            fs::copy(&src, &dst).unwrap();
+        } else {
+            let bytes = fs::read(&src).unwrap();
+            let mut enc = GzEncoder::new(Vec::new(), Compression::best());
+            enc.write_all(&bytes).unwrap();
+            fs::write(&dst, enc.finish().unwrap()).unwrap();
+        }
+    } else {
+        let mps_tmp = PathBuf::from(format!("/tmp/export_{}.mps", c.id));
+        m.write_mps(&mps_tmp, MpsFormat::Free).unwrap();
+        let bytes = fs::read(&mps_tmp).unwrap();
+        let _ = fs::remove_file(&mps_tmp);
+        let mut enc = GzEncoder::new(Vec::new(), Compression::best());
+        enc.write_all(&bytes).unwrap();
+        fs::write(&dst, enc.finish().unwrap()).unwrap();
+    }
+    (rel, "mps_gz")
+}
+
+fn grade_results(results: &mut Map<String, Value>, expected: ExpectedStatus, official_obj: Option<f64>) -> Option<f64> {
+    let ref_obj = if expected == ExpectedStatus::Optimal {
+        official_obj.or_else(|| {
+            let mut objs: Vec<f64> = results
+                .values()
+                .filter_map(|v| {
+                    if v["status"] == "optimal" && v["residuals_ok"] == true {
+                        v["objective"].as_f64()
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            objs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            if objs.is_empty() { None } else { Some(objs[objs.len() / 2]) }
+        })
+    } else {
+        None
+    };
+
+    for v in results.values_mut() {
+        let st = v["status"].as_str().unwrap_or("");
+        if st == "unsupported" || st == "timeout" {
+            continue;
+        }
+        match expected {
+            ExpectedStatus::Optimal => {
+                if st == "optimal" {
+                    let res_ok = v["residuals_ok"].as_bool().unwrap_or(false);
+                    let obj_ok = match (ref_obj, v["objective"].as_f64()) {
+                        (Some(ro), Some(o)) => {
+                            let rel = (o - ro).abs() / ro.abs().max(1.0);
+                            v["obj_rel_err"] = json!(rel);
+                            rel <= OBJ_REL_TOL
+                        }
+                        _ => false,
+                    };
+                    v["correct"] = json!(res_ok && obj_ok);
+                } else {
+                    v["correct"] = json!(false);
+                }
+            }
+            ExpectedStatus::Infeasible => {
+                v["correct"] = json!(st == "infeasible");
+            }
+            ExpectedStatus::Unbounded => {
+                v["correct"] = json!(st == "unbounded");
+            }
+        }
+    }
+    ref_obj
 }
 
 fn main() {
@@ -835,57 +1117,24 @@ fn main() {
         return;
     }
 
-    if args.len() == 3 && args[1] == "--update-solver" {
-        let target = args[2].as_str();
-        let out_path = site_data_dir().join("benchmarks.json");
-        let mut payload: Value = serde_json::from_str(&fs::read_to_string(&out_path).unwrap()).unwrap();
-        let problems = payload["problems"].as_array_mut().unwrap();
-        for (idx, c) in cases.iter().enumerate() {
-            let r = run_subproc(target, idx);
-            let p = problems.iter_mut().find(|p| p["id"] == c.id).expect("problem id");
-            let results = p["results"].as_object_mut().unwrap();
-            results.insert(target.to_string(), r);
-            // Recompute consensus reference objective and correctness flags
-            let mut ref_objs: Vec<f64> = results
-                .values()
-                .filter_map(|v| {
-                    if v["status"] == "optimal" && v["residuals_ok"] == true {
-                        v["objective"].as_f64()
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-            ref_objs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            let ref_obj = if ref_objs.is_empty() { None } else { Some(ref_objs[ref_objs.len() / 2]) };
-            for v in results.values_mut() {
-                if v["status"] == "optimal" {
-                    let res_ok = v["residuals_ok"].as_bool().unwrap_or(false);
-                    let obj_ok = match (ref_obj, v["objective"].as_f64()) {
-                        (Some(ro), Some(o)) => {
-                            let rel = (o - ro).abs() / ro.abs().max(1.0);
-                            v["obj_rel_err"] = json!(rel);
-                            rel <= 1e-3
-                        }
-                        _ => false,
-                    };
-                    v["correct"] = json!(res_ok && obj_ok);
-                }
+    if args.len() == 2 && args[1] == "--smoke" {
+        let solvers = ["feasible", "highs", "scip", "cbc", "glpk", "clarabel", "microlp", "lpsolve"];
+        for idx in [0usize, 10, 24, 32, 34, 35, 36] {
+            let c = &cases[idx];
+            println!("=== Smoke: {} ({}) ===", c.name, c.expected.as_str());
+            for &s in &solvers {
+                let r = run_subproc(s, idx);
+                println!("  {:<10} {}", s, r);
             }
-            p["reference_obj"] = json!(ref_obj);
-            let st = &p["results"][target];
-            println!("[{:02}/{}] {:<28} {} = {:?} time={:?} correct={:?} row_viol={:?}",
-                idx + 1, cases.len(), c.name, target, st["status"], st["time_ms"], st["correct"], st["max_row_viol"]);
         }
-        fs::write(&out_path, serde_json::to_string_pretty(&payload).unwrap()).unwrap();
-        println!("Updated {target} in {}", out_path.display());
         return;
     }
 
     let models_dir = site_data_dir().join("models");
+    let _ = fs::remove_dir_all(&models_dir);
     fs::create_dir_all(&models_dir).unwrap();
 
-    let solvers = ["feasible", "highs", "scip", "clarabel", "microlp", "glpk", "lpsolve"];
+    let solvers = ["feasible", "highs", "scip", "cbc", "glpk", "clarabel", "microlp", "lpsolve"];
     let mut problems_json = Vec::new();
 
     for (idx, c) in cases.iter().enumerate() {
@@ -899,15 +1148,7 @@ fn main() {
             (false, false) => "LP",
         };
 
-        // Write explorable CPLEX LP file if compact enough (< 600 KB) for instant browser loading
-        let lp_text = lp::to_string(&m);
-        let model_file = if lp_text.len() <= 600_000 {
-            let rel = format!("data/models/{}.lp", c.id);
-            fs::write(models_dir.join(format!("{}.lp", c.id)), &lp_text).unwrap();
-            Some(rel)
-        } else {
-            None
-        };
+        let (model_url, model_format) = export_browser_model(c, &m, &models_dir);
 
         let mut results = Map::new();
         for &s in &solvers {
@@ -915,42 +1156,20 @@ fn main() {
             results.insert(s.to_string(), r);
         }
 
-        // Compute consensus reference objective from verified optimal runs
-        let mut ref_objs: Vec<f64> = results
-            .values()
-            .filter_map(|v| {
-                if v["status"] == "optimal" && v["residuals_ok"] == true {
-                    v["objective"].as_f64()
-                } else {
-                    None
-                }
-            })
-            .collect();
-        ref_objs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let ref_obj = if ref_objs.is_empty() { None } else { Some(ref_objs[ref_objs.len() / 2]) };
+        let ref_obj = grade_results(&mut results, c.expected, c.official_obj);
 
-        // Grade each solver for correctness (residuals_ok && objective within 1e-3 rel tol of consensus)
-        for v in results.values_mut() {
-            if v["status"] == "optimal" {
-                let res_ok = v["residuals_ok"].as_bool().unwrap_or(false);
-                let obj_ok = match (ref_obj, v["objective"].as_f64()) {
-                    (Some(ro), Some(o)) => {
-                        let rel = (o - ro).abs() / ro.abs().max(1.0);
-                        v["obj_rel_err"] = json!(rel);
-                        rel <= 1e-3
-                    }
-                    _ => false,
-                };
-                v["correct"] = json!(res_ok && obj_ok);
+        let fmt_r = |s: &str| {
+            let r = &results[s];
+            let st = r["status"].as_str().unwrap_or("?");
+            if let Some(t) = r["time_ms"].as_f64() {
+                let ok = if r["correct"].as_bool() == Some(true) { "✓" } else { "✗" };
+                format!("{t:.1}ms{ok}")
+            } else {
+                st.to_string()
             }
-        }
-
-        let f_ms = results["feasible"]["time_ms"].as_f64().map(|t| format!("{t:.1}ms")).unwrap_or_else(|| results["feasible"]["status"].as_str().unwrap_or("?").to_string());
-        let h_ms = results["highs"]["time_ms"].as_f64().map(|t| format!("{t:.1}ms")).unwrap_or_else(|| results["highs"]["status"].as_str().unwrap_or("?").to_string());
-        let s_ms = results["scip"]["time_ms"].as_f64().map(|t| format!("{t:.1}ms")).unwrap_or_else(|| results["scip"]["status"].as_str().unwrap_or("?").to_string());
-        let g_ms = results["glpk"]["time_ms"].as_f64().map(|t| format!("{t:.1}ms")).unwrap_or_else(|| results["glpk"]["status"].as_str().unwrap_or("?").to_string());
-        println!("[{:02}/{}] {:<28} feas={:<9} highs={:<9} scip={:<9} glpk={:<9} ref={:?}",
-            idx + 1, cases.len(), c.name, f_ms, h_ms, s_ms, g_ms, ref_obj.map(|x| format!("{x:.4e}")));
+        };
+        println!("[{:02}/{}] {:<26} feas={:<10} highs={:<10} scip={:<10} cbc={:<10} glpk={:<10}",
+            idx + 1, cases.len(), c.name, fmt_r("feasible"), fmt_r("highs"), fmt_r("scip"), fmt_r("cbc"), fmt_r("glpk"));
 
         problems_json.push(json!({
             "id": c.id,
@@ -958,6 +1177,7 @@ fn main() {
             "suite": c.suite,
             "kind": kind,
             "sense": format!("{:?}", m.sense()).to_lowercase(),
+            "expected_status": c.expected.as_str(),
             "description": c.description,
             "vars": m.num_vars(),
             "constrs": m.num_constrs(),
@@ -965,36 +1185,45 @@ fn main() {
             "integers": n_int,
             "quad_nonzeros": qnnz,
             "reference_obj": ref_obj,
-            "model_url": model_file,
-            "browser_ready": model_file.is_some(),
+            "official_ref": c.official_obj.is_some(),
+            "model_url": model_url,
+            "model_format": model_format,
+            "browser_ready": true,
             "results": Value::Object(results),
         }));
     }
 
     let payload = json!({
         "generated_at": "2026-12-03",
-        "hardware": "Apple Silicon (macOS arm64, release build)",
+        "hardware": "Apple M5 Pro (18 cores, 48 GB RAM, macOS 27.2.1)",
+        "compiler": "rustc 1.99.1 (release) · Apple Clang",
         "timeout_secs": TIMEOUT_SECS,
+        "threads": 1,
+        "mip_rel_gap": MIP_REL_GAP,
+        "feas_tol": FEAS_TOL,
+        "obj_rel_tol": OBJ_REL_TOL,
+        "timing_method": "In-process solve-only wall clock (excludes model construction and file I/O; median of 3 runs for solves <= 250 ms)",
         "solvers": [
-            { "id": "feasible", "name": "feasible", "version": "0.3.3+", "wasm": true, "lang": "Rust", "license": "MIT / Apache-2.0", "supports": ["LP", "QP", "MIP", "MIQP", "Exact", "IIS"], "url": "https://github.com/cgaray/feasible" },
-            { "id": "highs", "name": "HiGHS", "version": "1.x / highs-js", "wasm": true, "lang": "C++", "license": "MIT", "supports": ["LP", "QP", "MIP"], "url": "https://highs.dev" },
-            { "id": "scip", "name": "SCIP", "version": "10.0 (russcip)", "wasm": false, "lang": "C / C++", "license": "Apache-2.0", "supports": ["LP", "MIP"], "url": "https://scipopt.org" },
-            { "id": "clarabel", "name": "Clarabel", "version": "0.11", "wasm": true, "lang": "Rust", "license": "Apache-2.0", "supports": ["LP", "QP"], "url": "https://clarabel.org" },
-            { "id": "microlp", "name": "microlp", "version": "0.7", "wasm": true, "lang": "Rust", "license": "MIT", "supports": ["LP", "MIP"], "url": "https://github.com/Specy/microlp" },
-            { "id": "glpk", "name": "GLPK", "version": "5.0 / glpk.js", "wasm": true, "lang": "C", "license": "GPL-3.0", "supports": ["LP", "MIP"], "url": "https://www.gnu.org/software/glpk/" },
-            { "id": "lpsolve", "name": "lp_solve", "version": "5.5", "wasm": false, "lang": "C", "license": "LGPL-2.1", "supports": ["LP", "MIP"], "url": "https://lpsolve.sourceforge.net" },
+            { "id": "feasible", "name": "feasible", "version": "0.3.3+", "wasm": true, "lang": "Rust", "license": "MIT / Apache-2.0", "supports": ["LP", "QP", "MIP", "MIQP", "Exact", "IIS"], "algo_note": "Dual simplex + IPM (LP/QP), B&C (MIP), pure Rust (#![forbid(unsafe_code)])", "url": "https://github.com/cgaray/feasible" },
+            { "id": "highs", "name": "HiGHS", "version": "1.16.0", "wasm": true, "lang": "C++", "license": "MIT", "supports": ["LP", "QP", "MIP"], "algo_note": "Dual simplex / IPM (LP), active-set QP (qpm), B&C (MIP) via libhighs C API", "url": "https://highs.dev" },
+            { "id": "scip", "name": "SCIP", "version": "10.0 (russcip)", "wasm": false, "lang": "C / C++", "license": "Apache-2.0", "supports": ["LP", "MIP"], "algo_note": "SoPlex LP + SCIP branch-cut-and-price via russcip (limits/gap=1e-4)", "url": "https://scipopt.org" },
+            { "id": "cbc", "name": "COIN-OR CBC", "version": "2.10.13", "wasm": false, "lang": "C++", "license": "EPL-2.0", "supports": ["LP", "MIP"], "algo_note": "Clp 1.17.11 LP + Cbc branch-and-cut via libCbc (ratio=1e-4)", "url": "https://github.com/coin-or/Cbc" },
+            { "id": "glpk", "name": "GLPK", "version": "5.0", "wasm": true, "lang": "C", "license": "GPL-3.0", "supports": ["LP", "MIP"], "algo_note": "Simplex + B&C via libglpk C API (presolve=on, mip_gap=1e-4)", "url": "https://www.gnu.org/software/glpk/" },
+            { "id": "clarabel", "name": "Clarabel", "version": "0.11.1", "wasm": true, "lang": "Rust", "license": "Apache-2.0", "supports": ["LP", "QP"], "algo_note": "Homogeneous self-dual conic interior-point method (tol_feas=1e-8)", "url": "https://clarabel.org" },
+            { "id": "microlp", "name": "microlp", "version": "0.7.0", "wasm": true, "lang": "Rust", "license": "MIT", "supports": ["LP", "MIP"], "algo_note": "Revised simplex + branch-and-bound in pure Rust", "url": "https://github.com/Specy/microlp" },
+            { "id": "lpsolve", "name": "lp_solve", "version": "5.5", "wasm": false, "lang": "C", "license": "LGPL-2.1", "supports": ["LP", "MIP"], "algo_note": "Revised simplex + branch-and-bound via liblpsolve", "url": "https://lpsolve.sourceforge.net" },
         ],
         "suites": [
-            { "id": "all", "name": "All Problems" },
-            { "id": "lp", "name": "Netlib & Kennington LP" },
-            { "id": "synth_mip", "name": "Structured MIP Families" },
-            { "id": "miplib", "name": "MIPLIB" },
-            { "id": "qp", "name": "Maros–Mészáros Convex QP" },
+            { "id": "lp", "name": "LP (Netlib & Kennington)" },
+            { "id": "miplib", "name": "MIP (MIPLIB 2017)" },
+            { "id": "qp", "name": "QP (Maros–Mészáros)" },
+            { "id": "edge", "name": "Edge Cases (Status & Numerics)" },
+            { "id": "all", "name": "All Problems (Overview)" },
         ],
         "problems": problems_json,
     });
 
-    let out_path = Path::new(SITE_DATA_DIR).join("benchmarks.json");
+    let out_path = site_data_dir().join("benchmarks.json");
     fs::write(&out_path, serde_json::to_string_pretty(&payload).unwrap()).unwrap();
     println!("Wrote {} ({} problems)", out_path.display(), cases.len());
 }

@@ -1,15 +1,19 @@
 [package]
 name = "solver-arena-bench"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Reproducible native benchmark runner generating site/data/benchmarks.json for solver-arena"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
 feasible = { git = "https://github.com/cgaray/feasible" }
-good_lp = { git = "https://github.com/cgaray/good_lp", branch = "add-feasible-solver", default-features = false, features = ["feasible", "microlp", "clarabel", "highs", "lpsolve", "scip", "scip_bundled"] }
+russcip = { version = "0.9.1", features = ["bundled"] }
+coin_cbc = { version = "0.1.9", default-features = false, features = ["singlethread-cbc"] }
 clarabel = "0.11"
+microlp = "0.7"
+lpsolve = "1.0.1"
+flate2 = "1"
 serde_json = "1"
 
-[patch.crates-io]
-feasible = { git = "https://github.com/cgaray/feasible" }
+[build-dependencies]
+cc = "1"

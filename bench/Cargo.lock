@@ -251,6 +251,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "coin_cbc"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b9bc933a1e54a161006787be18d1f963a2defe587ba4c59ae962899c6b6949f"
+dependencies = [
+ "coin_cbc_sys",
+ "lazy_static",
+]
+
+[[package]]
+name = "coin_cbc_sys"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a32b35768f8d7e0e938c3c307e8a06c27633b1c8490042dd66508b85be29032"
+dependencies = [
+ "pkg-config",
+]
+
+[[package]]
 name = "constant_time_eq"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -859,19 +878,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
-name = "good_lp"
-version = "1.15.3"
-dependencies = [
- "clarabel",
- "feasible",
- "fnv",
- "highs",
- "lpsolve",
- "microlp",
- "russcip",
-]
-
-[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -895,26 +901,6 @@ name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
-
-[[package]]
-name = "highs"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dfc791427e78fdc1a0a37983f79c20f86a0b7b7dfdb5d6a57a6f72d77cd9074"
-dependencies = [
- "highs-sys",
- "log",
-]
-
-[[package]]
-name = "highs-sys"
-version = "1.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b22814913bcde7f8056d1cb8b191800a4f62e150d7951cfa60776a0c15846ec8"
-dependencies = [
- "bindgen",
- "cmake",
-]
 
 [[package]]
 name = "hmac"
@@ -1866,11 +1852,16 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "solver-arena-bench"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "cc",
  "clarabel",
+ "coin_cbc",
  "feasible",
- "good_lp",
+ "flate2",
+ "lpsolve",
+ "microlp",
+ "russcip",
  "serde_json",
 ]
 
