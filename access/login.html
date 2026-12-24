@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in to {{ app_name }}</title>
+  <style>
+    @font-face {
+      font-family: "Archivo";
+      src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/files/archivo-latin-wdth-normal.woff2") format("woff2");
+      font-weight: 100 900;
+      font-stretch: 62% 125%;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #ffffff; color: #0f1730; font: 16px/1.5 "Archivo", "Helvetica Neue", Arial, sans-serif; }
+    h1, p { margin: 0; }
+    header { background: #1747d1; color: #ffffff; padding-top: 28px; }
+    .name, main { width: 100%; max-width: 480px; margin: 0 auto; padding-inline: 24px; }
+    .name { font-size: 28px; font-weight: 800; font-stretch: 108%; line-height: 1.1; }
+    /* The top four LP lanes from the 3 December 2026 benchmark */
+    .lanes { margin-top: 24px; }
+    .lane { position: relative; height: 40px; border-top: 1.5px solid rgba(255, 255, 255, 0.3); }
+    .lane i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #8fb0ff; box-shadow: 0 0 0 1.5px #1747d1; }
+    .lane i.best { z-index: 1; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #ffd02e; }
+    main { padding-block: 40px 56px; }
+    h1 { font-size: 20px; font-weight: 600; line-height: 1.2; }
+    .hint { margin: 6px 0 24px; color: #56607a; }
+    .message { margin: 0 0 24px; font-weight: 600; color: #8a4b00; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="name">solver-arena</p>
+    <div class="lanes" aria-hidden="true">
+      <div class="lane"><i style="left:22.2%"></i><i style="left:26.7%"></i><i style="left:58.5%"></i><i class="best" style="left:50.0%"></i><i class="best" style="left:55.9%"></i><i style="left:68.3%"></i><i class="best" style="left:78.2%"></i><i style="left:72.9%"></i><i class="best" style="left:58.2%"></i><i class="best" style="left:58.0%"></i></div>
+      <div class="lane"><i style="left:20.1%"></i><i style="left:27.9%"></i><i style="left:58.7%"></i><i style="left:51.8%"></i><i style="left:58.1%"></i><i style="left:69.3%"></i><i style="left:79.2%"></i><i style="left:69.0%"></i><i style="left:61.6%"></i><i style="left:62.7%"></i></div>
+      <div class="lane"><i style="left:15.3%"></i><i style="left:28.0%"></i><i style="left:59.8%"></i><i style="left:53.0%"></i><i style="left:58.9%"></i><i style="left:70.6%"></i><i style="left:82.3%"></i><i class="best" style="left:68.9%"></i><i style="left:62.1%"></i><i style="left:64.0%"></i></div>
+      <div class="lane"><i class="best" style="left:9.9%"></i><i style="left:25.9%"></i><i style="left:57.5%"></i><i style="left:61.3%"></i><i style="left:66.2%"></i><i style="left:70.9%"></i><i style="left:79.9%"></i><i style="left:73.9%"></i><i style="left:76.8%"></i><i style="left:70.6%"></i></div>
+    </div>
+  </header>
+  <main>
+    <h1>Log in</h1>
+    <p class="hint">Use the email address that was invited.</p>
+    {% if message.text %}<p class="message" role="status">{{ message.text }}</p>{% endif %}
+    <cf-access-authbox></cf-access-authbox>
+  </main>
+</body>
+</html>
