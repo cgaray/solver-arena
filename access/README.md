@@ -1,6 +1,6 @@
 # Login screen
 
-solver-arena sits behind Cloudflare Access, so Cloudflare serves the login screen. Nothing in this folder is deployed with the site. It has to be applied in Cloudflare.
+solver-arena sits behind Cloudflare Access, so Cloudflare serves the login screen. This folder is not deployed with the site.
 
 ## Custom page (Zero Trust Pay-as-you-go or Enterprise)
 
@@ -12,16 +12,16 @@ cf zero-trust access custom-pages create --name "solver-arena login" --type logi
   --custom-html="$(cat access/login.html)" --contract-version 2
 ```
 
-Use the contract version that `validate` returns. Then assign the page to the solver-arena application only, under Custom block pages. Try it on a test application first: validation does not show a preview.
+Use the contract version that `validate` returns. Then assign the page to the solver-arena application only, under Custom block pages. The validator does not show a preview, so try the page on a test application first.
 
 ## Built-in page (any plan)
 
-On the Free plan only the organization name, logo, header, footer and colors can change, under Zero Trust > Reusable components > Custom pages > Access login page. **These settings apply to every Access application in the account**, not just solver-arena.
+On the Free plan only the organization name, logo, header, footer and colors can change, under Zero Trust > Reusable components > Custom pages > Access login page. These settings apply to every Access application in the account.
 
 | Setting | Value |
 |---|---|
 | Logo | A public URL for `site/favicon.svg`. The copy on the site is itself behind the login, so it won't load there. |
-| Header text | Use the email address you were invited with |
+| Header text | Use the email address that was invited |
 | Background color | `#1747d1` |
 
 ## Google sign-in

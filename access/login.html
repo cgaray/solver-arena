@@ -13,46 +13,35 @@
       font-display: swap;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); background: #ffffff; color: #0f1730; font: 16px/1.5 "Archivo", "Helvetica Neue", Arial, sans-serif; }
+    body { margin: 0; background: #ffffff; color: #0f1730; font: 16px/1.5 "Archivo", "Helvetica Neue", Arial, sans-serif; }
     h1, p { margin: 0; }
-    .track { display: flex; flex-direction: column; background: #1747d1; color: #ffffff; padding: 48px 0 0 56px; overflow: hidden; }
-    .name { font-size: clamp(38px, 5.4vw, 76px); font-weight: 800; font-stretch: 116%; line-height: 1; letter-spacing: -0.03em; }
-    .about { margin: 18px 40px 48px 0; max-width: 34ch; font-size: 19px; line-height: 1.4; color: #d5e0ff; }
-    .lanes { flex: 1; display: flex; flex-direction: column; min-height: 320px; }
-    .lane { flex: 1; position: relative; border-top: 2px solid rgba(255, 255, 255, 0.34); }
-    .lane i { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #8fb0ff; }
-    .lane i.win { width: 32px; height: 32px; margin: -16px 0 0 -16px; background: #ffd02e; }
-    main { align-self: center; width: 100%; max-width: 480px; margin: 0 auto; padding: 48px 40px; }
-    main h1 { font-size: 32px; font-weight: 800; font-stretch: 112%; line-height: 1.1; letter-spacing: -0.02em; }
-    .hint { margin: 12px 0 28px; color: #56607a; }
-    .message { margin: 0 0 24px; padding: 12px 16px; border-radius: 6px; background: #fff1dc; color: #7a4200; font-weight: 600; }
-    @media (max-width: 860px) {
-      body { display: block; }
-      .track { padding: 28px 0 0 20px; }
-      .name { font-size: 38px; }
-      .about { margin: 10px 20px 24px 0; font-size: 17px; }
-      .lanes { min-height: 132px; }
-      .lane:nth-child(n + 4) { display: none; }
-      main { padding: 32px 20px 48px; }
-    }
+    header { background: #1747d1; color: #ffffff; padding-top: 28px; }
+    .name, main { width: 100%; max-width: 480px; margin: 0 auto; padding-inline: 24px; }
+    .name { font-size: 28px; font-weight: 800; font-stretch: 108%; line-height: 1.1; }
+    /* The top four LP lanes from the 3 December 2026 benchmark */
+    .lanes { margin-top: 24px; }
+    .lane { position: relative; height: 40px; border-top: 1.5px solid rgba(255, 255, 255, 0.3); }
+    .lane i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #8fb0ff; box-shadow: 0 0 0 1.5px #1747d1; }
+    .lane i.best { z-index: 1; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #ffd02e; }
+    main { padding-block: 40px 56px; }
+    h1 { font-size: 20px; font-weight: 600; line-height: 1.2; }
+    .hint { margin: 6px 0 24px; color: #56607a; }
+    .message { margin: 0 0 24px; font-weight: 600; color: #8a4b00; }
   </style>
 </head>
 <body>
-  <div class="track">
+  <header>
     <p class="name">solver-arena</p>
-    <p class="about">Open-source optimization solvers, raced on the same problems and checked for the right answer.</p>
     <div class="lanes" aria-hidden="true">
-      <div class="lane"><i style="left:12%"></i><i class="win" style="left:38%"></i><i style="left:61%"></i></div>
-      <div class="lane"><i style="left:22%"></i><i style="left:47%"></i><i style="left:74%"></i></div>
-      <div class="lane"><i class="win" style="left:9%"></i><i style="left:55%"></i><i style="left:83%"></i></div>
-      <div class="lane"><i style="left:29%"></i><i style="left:66%"></i><i class="win" style="left:78%"></i></div>
-      <div class="lane"><i style="left:17%"></i><i style="left:42%"></i><i style="left:91%"></i></div>
-      <div class="lane"><i style="left:34%"></i><i style="left:58%"></i><i style="left:70%"></i></div>
+      <div class="lane"><i style="left:22.2%"></i><i style="left:26.7%"></i><i style="left:58.5%"></i><i class="best" style="left:50.0%"></i><i class="best" style="left:55.9%"></i><i style="left:68.3%"></i><i class="best" style="left:78.2%"></i><i style="left:72.9%"></i><i class="best" style="left:58.2%"></i><i class="best" style="left:58.0%"></i></div>
+      <div class="lane"><i style="left:20.1%"></i><i style="left:27.9%"></i><i style="left:58.7%"></i><i style="left:51.8%"></i><i style="left:58.1%"></i><i style="left:69.3%"></i><i style="left:79.2%"></i><i style="left:69.0%"></i><i style="left:61.6%"></i><i style="left:62.7%"></i></div>
+      <div class="lane"><i style="left:15.3%"></i><i style="left:28.0%"></i><i style="left:59.8%"></i><i style="left:53.0%"></i><i style="left:58.9%"></i><i style="left:70.6%"></i><i style="left:82.3%"></i><i class="best" style="left:68.9%"></i><i style="left:62.1%"></i><i style="left:64.0%"></i></div>
+      <div class="lane"><i class="best" style="left:9.9%"></i><i style="left:25.9%"></i><i style="left:57.5%"></i><i style="left:61.3%"></i><i style="left:66.2%"></i><i style="left:70.9%"></i><i style="left:79.9%"></i><i style="left:73.9%"></i><i style="left:76.8%"></i><i style="left:70.6%"></i></div>
     </div>
-  </div>
+  </header>
   <main>
     <h1>Log in</h1>
-    <p class="hint">Use the email address you were invited with.{% if has_onetimepin %} We can send a login code to it.{% endif %}</p>
+    <p class="hint">Use the email address that was invited.</p>
     {% if message.text %}<p class="message" role="status">{{ message.text }}</p>{% endif %}
     <cf-access-authbox></cf-access-authbox>
   </main>

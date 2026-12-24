@@ -13,7 +13,7 @@ const WASM_SOLVERS = [
   { id: 'glpk', label: 'GLPK', supports: ['LP', 'MIP'] },
 ];
 
-const CUSTOM_STARTER_MODEL = `\\ Paste any CPLEX LP or MPS model (or drag & drop .lp/.mps/.gz) and run all 5 WASM solvers!
+const CUSTOM_STARTER_MODEL = `\\ Replace this with your own CPLEX LP or MPS model.
 Maximize
   profit: 10 x + 6 y + 4 z
 Subject To
@@ -68,20 +68,21 @@ const els = {
   lbBody: document.getElementById('leaderboard-body'),
   laneAxis: document.getElementById('lane-axis'),
   laneTip: document.getElementById('lane-tip'),
+  keyOut: document.getElementById('key-out'),
+  keyFail: document.getElementById('key-fail'),
+  matrixStatusKey: document.getElementById('matrix-status-key'),
   matrixHead: document.getElementById('matrix-head'),
   matrixBody: document.getElementById('matrix-body'),
   explorerBar: document.getElementById('explorer-bar'),
   prevProblemBtn: document.getElementById('prev-problem-btn'),
   nextProblemBtn: document.getElementById('next-problem-btn'),
   problemSelect: document.getElementById('problem-select'),
-  backToLb: document.getElementById('back-to-lb'),
   inlineAlert: document.getElementById('inline-alert'),
   inlineAlertText: document.getElementById('inline-alert-text'),
   inlineAlertClose: document.getElementById('inline-alert-close'),
   problemDescCard: document.getElementById('problem-desc-card'),
   explorerGrid: document.getElementById('explorer-grid'),
   nativeCard: document.getElementById('native-card'),
-  nativeCardTitle: document.getElementById('native-card-title'),
   nativeScaleTh: document.getElementById('native-scale-th'),
   nativeBody: document.getElementById('native-results-body'),
   wasmStatusPill: document.getElementById('wasm-status-pill'),
@@ -97,6 +98,7 @@ const els = {
   liveBody: document.getElementById('live-results-body'),
   inspectorBox: document.getElementById('inspector-box'),
   inspectorTitle: document.getElementById('inspector-title'),
+  inspectorTools: document.getElementById('inspector-tools'),
   inspectorContent: document.getElementById('inspector-content'),
   varFilter: document.getElementById('var-filter'),
   showZeros: document.getElementById('show-zeros'),
@@ -139,6 +141,22 @@ function fmtMs(ms) {
   if (ms < 1.0) return `${ms.toFixed(2)} ms`;
   if (ms < 1000.0) return `${ms.toFixed(1)} ms`;
   return `${(ms / 1000).toFixed(2)} s`;
+}
+
+// 0.0001 -> "1e-4"
+function fmtTol(v, fallback) {
+  return Number.isFinite(v) ? v.toExponential() : fallback;
+}
+
+function fmtDate(iso) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
+function fmtSize(chars) {
+  return chars >= 1024 * 1024 ? `${(chars / 1024 / 1024).toFixed(1)} MB` : `${Math.round(chars / 1024)} KB`;
 }
 
 function fmtRatio(ratio) {
@@ -187,8 +205,8 @@ function setEditorModel(text, format = 'auto', { asOriginal = true, modified = f
   if (text.length > EDITOR_PREVIEW_LIMIT) {
     editorTruncated = true;
     els.editor.value = text.slice(0, EDITOR_PREVIEW_LIMIT)
-      + `\n\\ ... [preview truncated at 250 KB; full ${(text.length / 1024).toFixed(0)} KB model is loaded in memory for WASM solves]`;
-    els.editorNote.textContent = `Full ${(text.length / 1024).toFixed(0)} KB model in memory`;
+      + `\n\\ Only the first 250 KB is shown. The solvers get the whole ${fmtSize(text.length)} model.`;
+    els.editorNote.textContent = `First 250 KB of ${fmtSize(text.length)}`;
   } else {
     editorTruncated = false;
     els.editor.value = text;
@@ -301,7 +319,7 @@ async function applyRoute() {
       openCustomMode(new TextDecoder().decode(bytes));
     } catch (_) {
       openCustomMode(null);
-      showAlert('Could not decode shared model link.');
+      showAlert('This link does not contain a readable model.');
     }
     return;
   }
@@ -311,8 +329,8 @@ async function applyRoute() {
       await openProblem(id);
       return;
     }
-    showAlert(`Unknown problem "${id}" — showing first problem instead.`);
     await openProblem(benchData.problems[0].id);
+    showAlert(`There is no problem called "${id}". Showing ${benchData.problems[0].name}.`);
     return;
   }
 
@@ -366,8 +384,6 @@ els.navTabs.forEach((tab, idx) => {
   });
 });
 
-els.backToLb.addEventListener('click', () => navigate(suiteHash()));
-
 // ---------- Init ----------
 
 async function init() {
@@ -385,12 +401,11 @@ async function init() {
 
   els.rtWasm.textContent = `Browser (${wasmCount})`;
   els.rtNative.textContent = `Native only (${nativeOnlyCount})`;
-  els.nativeCardTitle.textContent = `Native results, ${totalSolvers} solvers`;
   els.nativeScaleTh.textContent = `0.01 ms to ${benchData.timeout_secs} s`;
 
   els.configStrip.innerHTML = `
-    <span>Measured ${escapeHtml(benchData.generated_at)} on ${escapeHtml(benchData.hardware)}. ${benchData.threads || 1} thread, ${benchData.timeout_secs} s limit, MIP gap ${benchData.mip_rel_gap || '1e-4'}, feasibility tolerance ${benchData.feas_tol || '1e-5'}.</span>
-    <a href="#/methodology">Methodology and caveats</a>
+    <span>Measured ${escapeHtml(fmtDate(benchData.generated_at))} on ${escapeHtml(benchData.hardware)}. ${benchData.threads || 1} thread, ${benchData.timeout_secs} s limit, MIP gap ${fmtTol(benchData.mip_rel_gap, '1e-4')}, feasibility tolerance ${fmtTol(benchData.feas_tol, '1e-5')}.</span>
+    <a href="#/methodology">Methodology</a>
   `;
 
   renderProblemSelect();
@@ -417,7 +432,7 @@ els.runtimePills.forEach((btn) => {
 // "LP (Netlib & Kennington)" -> { short: "LP", source: "Netlib & Kennington" }
 function splitSuiteName(suite) {
   const m = /^(.*?)\s*\((.*)\)$/.exec(suite.name);
-  if (suite.id === 'all' || suite.id === 'edge') return { short: m ? m[1] : suite.name, source: '' };
+  if (suite.id === 'all' || suite.id === 'edge') return { short: suite.id === 'all' ? 'All problems' : 'Edge cases', source: '' };
   return m ? { short: m[1], source: m[2] } : { short: suite.name, source: '' };
 }
 
@@ -514,7 +529,9 @@ function renderLeaderboard() {
 
   const bestSgm = rows.reduce((m, r) => (r.sgm != null && r.sgm < m ? r.sgm : m), Infinity);
 
-  renderHeadline(rows, problems, isOverview);
+  renderHeadline(rows, isOverview);
+  els.keyOut.hidden = !rows.some((r) => r.timeouts);
+  els.keyFail.hidden = !rows.some((r) => r.failed);
   els.laneAxis.innerHTML = LANE_TICKS
     .map(([ms, label]) => `<span style="left:${lanePos(ms).toFixed(2)}%">${label}</span>`)
     .join('');
@@ -529,7 +546,7 @@ function renderLeaderboard() {
       const ok = isResultVerified(res);
       const timedOut = res.status === 'timeout';
       const cls = ok ? (winners.get(p.id) === s.id ? 'dot-best' : '') : timedOut ? 'dot-out' : 'dot-fail';
-      const label = ok ? fmtMs(res.time_ms) : timedOut ? `over ${benchData.timeout_secs} s` : 'failed the check';
+      const label = ok ? fmtMs(res.time_ms) : timedOut ? `over ${benchData.timeout_secs} s` : 'error or wrong result';
       return `<a class="dot ${cls}" href="#/p/${encodeURIComponent(p.id)}" tabindex="-1" data-pid="${escapeHtml(p.id)}" data-tip="${escapeHtml(`${p.name}: ${label}`)}" style="left:${lanePos(ok ? res.time_ms : timeoutMs).toFixed(2)}%"></a>`;
     }).join('');
 
@@ -555,7 +572,7 @@ function renderLeaderboard() {
         </td>
         <td class="l-solved num" aria-label="${escapeHtml(breakdown)}"><strong>${r.verified}</strong>/${r.applicable}${missed ? `<span class="lane-sub">${missed}</span>` : ''}</td>
         <td class="l-plot"><div class="lane" aria-hidden="true">${grid}${r.sgm != null ? `<i class="mean" style="left:${lanePos(r.sgm).toFixed(2)}%"></i>` : ''}${dots}</div></td>
-        <td class="l-sgm num"><strong>${fmtMs(r.sgm)}</strong><span class="lane-sub">${isFastest ? 'quickest' : ratio != null ? `${fmtRatio(ratio)} the best` : ''}</span></td>
+        <td class="l-sgm num"><strong>${fmtMs(r.sgm)}</strong><span class="lane-sub">${ratio != null && !isFastest ? fmtRatio(ratio) : ''}</span></td>
         <td class="l-wins num">${r.wins}</td>
       </tr>
     `;
@@ -572,30 +589,25 @@ function lanePos(ms) {
   return Math.max(0, Math.min(1, t)) * 100;
 }
 
-function renderHeadline(rows, problems, isOverview) {
+function renderHeadline(rows, isOverview) {
   const lead = rows[0];
   if (!lead) {
-    els.lbTitle.textContent = 'No solvers match this filter';
-    els.lbSubtitle.textContent = 'Switch the runtime filter back to All.';
+    els.lbTitle.textContent = 'No solvers to show';
+    els.lbSubtitle.textContent = 'No solver in this group was run on these problems.';
     return;
   }
   const suite = benchData.suites.find((s) => s.id === activeSuite);
   const names = { lp: 'linear programs', miplib: 'mixed-integer programs', qp: 'quadratic programs', edge: 'the edge cases' };
   const pool = activeRuntime === 'wasm' ? ' among browser solvers' : activeRuntime === 'native' ? ' among native-only solvers' : '';
   els.lbTitle.textContent = isOverview
-    ? `${lead.solver.name} verifies the most problems${pool}`
+    ? `${lead.solver.name} solves the most problems${pool}`
     : `${lead.solver.name} leads on ${names[activeSuite] || splitSuiteName(suite).short}${pool}`;
 
   const second = rows[1];
-  let text = `It solved ${lead.verified} of ${lead.applicable} problems correctly with a mean time of ${fmtMs(lead.sgm)}`;
-  if (second) {
-    text += second.verified === lead.verified
-      ? `, against ${fmtMs(second.sgm)} for ${second.solver.name}.`
-      : `. ${second.solver.name} is next with ${second.verified} of ${second.applicable}.`;
-  } else {
-    text += '.';
-  }
-  els.lbSubtitle.textContent = `${text} Ranked by verified solves, then by shifted geometric mean, with ${benchData.timeout_secs} s charged for a miss.`;
+  const text = [`${lead.verified} of ${lead.applicable} problems solved and verified, with a mean time of ${fmtMs(lead.sgm)}.`];
+  if (second) text.push(`${second.solver.name} is next with ${second.verified} of ${second.applicable} in ${fmtMs(second.sgm)}.`);
+  text.push(`Ties go to the lower mean, which counts a miss as ${benchData.timeout_secs} s.`);
+  els.lbSubtitle.textContent = text.join(' ');
 }
 
 // Pointing at a dot names the problem and marks it in every lane
@@ -637,6 +649,7 @@ function solverSortValue(r, timeoutMs) {
 
 function renderMatrix() {
   const baseProblems = filteredProblems();
+  els.matrixStatusKey.hidden = !baseProblems.some((p) => p.expected_status && p.expected_status !== 'optimal');
   const solvers = filteredSolvers(baseProblems);
   const timeoutMs = benchData.timeout_secs * 1000;
 
@@ -707,7 +720,7 @@ function renderMatrix() {
       else if (ratio <= 1.5) cls = 'cell-h2';
       else if (ratio <= 3.0) cls = 'cell-h3';
       else cls = 'cell-h4';
-      const suffix = p.expected_status && p.expected_status !== 'optimal' ? ` (${p.expected_status.slice(0, 3)})` : '';
+      const suffix = p.expected_status && p.expected_status !== 'optimal' ? ` ${p.expected_status.slice(0, 3)}` : '';
       return `<td class="num ${cls}">${fmtMs(r.time_ms)}${suffix}</td>`;
     }).join('');
 
@@ -753,81 +766,74 @@ function renderMethodology() {
     </tr>
   `).join('');
 
+  const facts = [
+    ['Machine', escapeHtml(d.hardware)],
+    ['Compiler', escapeHtml((d.compiler || 'rustc release').replace(' · ', ', '))],
+    ['Threads', `${d.threads || 1} per solver, one solver at a time`],
+    ['Time limit', `${d.timeout_secs} s per solve, enforced by the solver and by a watchdog process`],
+    ['MIP gap', `${fmtTol(d.mip_rel_gap, '1e-4')} relative, for feasible, HiGHS, SCIP, CBC and GLPK`],
+    ['Timing', 'Wall clock around the solve call. Building the model and reading the file are not counted. Solves of 250 ms or less are the median of three runs.'],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
   els.methodologyContent.innerHTML = `
-    <div class="method-card">
-      <h2>Who built this</h2>
-      <div class="method-body">
-      <p>
-        <strong>solver-arena</strong> is created and maintained by the author of
-        <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>.
-        All benchmark harness code (<code>bench/src/main.rs</code>, <code>bench/c_shims.c</code>), model files, and verification logic are open-source at
-        <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">github.com/cgaray/solver-arena</a>.
-        No synthetic author-crafted MIPs are used on the leaderboard; every LP, MIP, and QP instance comes from public Netlib, Kennington, MIPLIB 2017, or Maros–Mészáros libraries, plus explicit status/numerics edge cases.
-      </p>
+    <section>
+      <h2>Disclosure</h2>
+      <div class="prose">
+        <p>solver-arena is written and maintained by the author of <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>, which is ranked here. The benchmark code, model files and checker are in <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">the repository</a>.</p>
+        <p>The LP, MIP and QP problems come from Netlib, Kennington, MIPLIB 2017 and Maros–Mészáros. The edge cases are small models that test infeasible, unbounded and badly scaled input.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="method-card">
-      <h2>How native runs work</h2>
-      <div class="method-body">
-      <ul>
-        <li><strong>Host:</strong> <code>${escapeHtml(d.hardware)}</code></li>
-        <li><strong>Toolchain:</strong> <code>${escapeHtml(d.compiler || 'rustc release')}</code></li>
-        <li><strong>Threads:</strong> <code>${d.threads || 1}</code> thread per solver (run strictly sequentially to avoid cache/thermal contention)</li>
-        <li><strong>MIP Relative Gap:</strong> <code>${d.mip_rel_gap || 1e-4}</code> (0.01%) applied uniformly to feasible, HiGHS, SCIP, CBC, and GLPK</li>
-        <li><strong>Time Limit:</strong> <code>${d.timeout_secs}s</code> per solve (soft solver limit + hard process watchdog)</li>
-        <li><strong>Timing:</strong> ${escapeHtml(d.timing_method || 'Solve-only wall-clock timing')}</li>
-      </ul>
+    <section>
+      <h2>Native runs</h2>
+      <dl class="facts">${facts}</dl>
+    </section>
+
+    <section>
+      <h2>Checking a result</h2>
+      <div class="prose">
+        <p>The solution is put back into the original, unscaled model. No row, bound or integrality condition may be violated by more than ${fmtTol(d.feas_tol, '1e-5')}.</p>
+        <p>The objective must be within ${fmtTol(d.obj_rel_tol, '1e-4')} (relative) of the reference. References are the MIPLIB 2017 values in <code>miplib2017-v31.solu</code>, an analytical answer, or the median of the verified results.</p>
+        <p>For an infeasible or unbounded model, the solver has to report that status.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="method-card">
-      <h2>Verification and scoring</h2>
-      <div class="method-body">
-      <ul>
-        <li><strong>Unscaled feasibility:</strong> Every returned primal vector <code>x</code> is checked against the original unscaled model for row, variable bound, and integrality violations (<code>max viol ≤ ${d.feas_tol || '1e-5'}</code>).</li>
-        <li><strong>Objective agreement:</strong> Computed unscaled objective must match official MIPLIB 2017 (<code>miplib2017-v31.solu</code>) / analytical references (or median verified consensus) within <code>${d.obj_rel_tol || '1e-4'}</code> relative error.</li>
-        <li><strong>Status accuracy:</strong> Infeasible and unbounded edge cases require exact status agreement.</li>
-        <li><strong>Shifted Geometric Mean (SGM):</strong> <code>exp(mean(ln(t_i + 10 ms))) - 10 ms</code>, penalizing timeouts and failed checks at <code>${d.timeout_secs}s</code>.</li>
-      </ul>
+    <section>
+      <h2>Ranking</h2>
+      <div class="prose">
+        <p>Solvers are ordered by the number of verified results, then by shifted geometric mean time: <code>exp(mean(ln(t + 10 ms))) - 10 ms</code>. A timeout, error or wrong result counts as ${d.timeout_secs} s.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="method-card">
-      <h2>Known caveats</h2>
-      <div class="method-body">
-      <ul>
-        <li><strong>QP algorithms:</strong> HiGHS defaults to an active-set QP solver (<code>qpm</code>), whereas Clarabel and feasible use interior-point methods (IPM).</li>
-        <li><strong>HiGHS WASM (<code>highs-js</code>):</strong> Native HiGHS 1.16.0 supports QPs, but the Emscripten <code>highs-js</code> LP parser does not support CPLEX quadratic <code>[ ... ] / 2</code> blocks and is disabled on QPs in the browser arena.</li>
-        <li><strong>Browser serialization:</strong> Rust WASM solvers (<code>feasible</code>, <code>microlp</code>, <code>clarabel</code>) parse in Rust, while <code>highs-js</code> parses exported CPLEX LP text and <code>glpk.js</code> consumes JSON. Use <strong>Sequential mode</strong> (default) for contention-free browser timings.</li>
-        <li><strong>Verifier note:</strong> Unscaled residual checks run inside the shared Rust WASM module (<code>wasm/src/lib.rs</code>) via sparse <code>A·x</code> evaluation without invoking solver routines.</li>
-      </ul>
+    <section>
+      <h2>Known differences</h2>
+      <div class="prose">
+        <p>On QPs, HiGHS uses its default active-set solver. Clarabel and feasible use interior-point methods.</p>
+        <p>HiGHS runs QPs natively but not in the browser, because the LP reader in <code>highs-js</code> does not accept quadratic terms.</p>
+        <p>In the browser, feasible, microlp and Clarabel read the model in Rust. <code>highs-js</code> is given LP text and <code>glpk.js</code> is given JSON. The checker is the same Rust code for all five and does not call a solver.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="method-card wide">
-      <h2>Solvers and versions</h2>
-      <div class="method-body">
+    <section class="wide">
+      <h2>Solvers</h2>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Solver</th><th>Version</th><th>Language</th><th>License</th><th>Runs in</th><th>Supports</th><th>Algorithm and binding</th></tr>
+            <tr><th>Solver</th><th>Version</th><th>Language</th><th>License</th><th>Runs in</th><th>Supports</th><th>Method</th></tr>
           </thead>
           <tbody>${solverRows}</tbody>
         </table>
       </div>
-      </div>
-    </div>
+    </section>
 
-    <div class="method-card full">
-      <h2>Reproduce it</h2>
-      <div class="method-body">
+    <section>
+      <h2>Running the benchmark</h2>
       <pre>git clone https://github.com/cgaray/solver-arena
 cd solver-arena
-# Requires system libhighs, libglpk, libCbc (e.g. brew install highs glpk cbc)
-BENCH_DATA_DIR=/path/to/bench/data LIBRARY_PATH=/opt/homebrew/lib cargo run --release --manifest-path bench/Cargo.toml</pre>
-      </div>
-    </div>
+# needs libhighs, libglpk and libCbc, for example: brew install highs glpk cbc
+BENCH_DATA_DIR=/path/to/bench/data LIBRARY_PATH=/opt/homebrew/lib \\
+  cargo run --release --manifest-path bench/Cargo.toml</pre>
+    </section>
   `;
 }
 
@@ -867,19 +873,20 @@ function updateContextToolButtons() {
   const canExact = isCustom || modelModified || kind === 'LP';
   els.exactBtn.disabled = !canExact;
   els.exactBtn.title = canExact
-    ? 'Solve LP in exact rational arithmetic (feasible WASM)'
-    : `Exact LP only supports continuous LPs (this problem is ${kind})`;
+    ? 'Solve in rational arithmetic, with no rounding'
+    : `Only works on LPs. This is a ${kind}.`;
 
   // Explain IIS: useful on infeasible models, LPs, or custom/edited models
   const isInfeas = exp === 'infeasible';
   const canIis = isCustom || modelModified || isInfeas || kind === 'LP';
   els.iisBtn.disabled = !canIis;
   els.iisBtn.title = canIis
-    ? 'Compute Irreducible Inconsistent Subsystem (feasible WASM)'
-    : `IIS explainer targets infeasible models (this ${kind} is feasible/optimal)`;
+    ? 'Find an irreducible infeasible subsystem (IIS)'
+    : 'Only works on infeasible models';
 
   // Promote IIS callout on infeasible edge cases
   els.iisCallout.hidden = !isInfeas;
+  els.iisBtn.hidden = isInfeas;
 }
 
 async function openProblem(id) {
@@ -895,25 +902,21 @@ async function openProblem(id) {
   els.explorerGrid.classList.remove('custom-layout');
   els.liveTimeTh.textContent = 'Browser time';
 
-  const refLabel = p.expected_status && p.expected_status !== 'optimal'
-    ? escapeHtml(p.expected_status)
-    : `${fmtObj(p.reference_obj)}${p.official_ref ? ' (official)' : ''}`;
+  const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+  const size = [
+    p.integers > 0 ? `${count(p.vars, 'variable')} (${p.integers === p.vars ? 'all' : p.integers.toLocaleString()} integer)` : count(p.vars, 'variable'),
+    count(p.constrs, 'constraint'),
+    count(p.nonzeros, 'nonzero'),
+    p.quad_nonzeros > 0 ? count(p.quad_nonzeros, 'quadratic nonzero') : null,
+  ].filter(Boolean).join(', ');
+  const answer = p.expected_status && p.expected_status !== 'optimal'
+    ? `The correct answer is ${escapeHtml(p.expected_status)}.`
+    : `${p.official_ref ? 'Official' : 'Reference'} objective ${fmtObj(p.reference_obj)}.`;
 
-  const stat = (value, label) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   els.problemDescCard.innerHTML = `
-    <div>
-      <h1>${escapeHtml(p.name)}</h1>
-      <p class="lede">${escapeHtml(p.description)}</p>
-    </div>
-    <dl class="stat-strip">
-      ${stat(`${escapeHtml(p.kind)}, ${escapeHtml(p.sense)}`, 'Type')}
-      ${stat(p.vars.toLocaleString(), 'Variables')}
-      ${p.integers > 0 ? stat(p.integers.toLocaleString(), 'Integer') : ''}
-      ${stat(p.constrs.toLocaleString(), 'Constraints')}
-      ${stat(p.nonzeros.toLocaleString(), 'Nonzeros')}
-      ${p.quad_nonzeros > 0 ? stat(p.quad_nonzeros.toLocaleString(), 'Quadratic nonzeros') : ''}
-      ${stat(refLabel, 'Expected answer')}
-    </dl>
+    <h1>${escapeHtml(p.name)}</h1>
+    <p class="lede">${escapeHtml(p.description)}</p>
+    <p class="lede">${p.sense === 'maximize' ? 'Maximize' : 'Minimize'}. ${size}. ${answer}</p>
   `;
 
   renderNativeComparison(p);
@@ -926,7 +929,7 @@ async function openProblem(id) {
   }
 
   if (p.model_url) {
-    els.editor.value = 'Loading model…';
+    els.editor.value = 'Loading';
     els.editorNote.textContent = '';
     els.modifiedPill.hidden = true;
     try {
@@ -962,10 +965,8 @@ function openCustomMode(overrideText) {
   els.liveTimeTh.textContent = 'Browser time';
 
   els.problemDescCard.innerHTML = `
-    <div>
-      <h1>Bring your own model</h1>
-      <p class="lede">Type a model or drop in an .lp, .mps or .gz file, then run up to five solvers on it. Nothing leaves your browser.</p>
-    </div>
+    <h1>Custom model</h1>
+    <p class="lede">Edit the model, or open an .lp, .mps or .gz file. It is solved in this tab and never uploaded.</p>
   `;
 
   if (overrideText !== null && overrideText !== undefined) {
@@ -1011,8 +1012,8 @@ function renderNativeComparison(p) {
 
     let checkBadge;
     if (r.status === 'timeout') checkBadge = '<span class="res res-warn">Timed out</span>';
-    else if (ok) checkBadge = `<span class="res res-ok">✓ ${escapeHtml(r.status)}</span>`;
-    else checkBadge = `<span class="res res-err">✗ ${r.status === 'error' ? 'error' : `${escapeHtml(r.status)}, wrong`}</span>`;
+    else if (ok) checkBadge = `<span class="res">${escapeHtml(r.status)}</span>`;
+    else checkBadge = `<span class="res res-err">${r.status === 'error' ? 'error' : `${escapeHtml(r.status)}, wrong`}</span>`;
 
     const maxV = maxViolationOf(r);
     const ratio = ok && bestT >= 0 ? (r.time_ms + 0.05) / (bestT + 0.05) : null;
@@ -1043,9 +1044,9 @@ function renderWasmCheckboxes(kind) {
   els.solverChecks.innerHTML = WASM_SOLVERS.map((s) => {
     const supported = !kind || s.supports.includes(kind);
     const title = supported
-      ? `Run ${s.label} in WebAssembly`
+      ? ''
       : s.id === 'highs' && kind === 'QP'
-        ? 'highs-js WASM LP parser does not support QP blocks (native HiGHS supports QP)'
+        ? 'The browser build of HiGHS cannot read QPs'
         : `${s.label} does not support ${kind}`;
     return `
       <label class="solver-check ${supported ? '' : 'disabled'}" title="${escapeHtml(title)}">
@@ -1057,12 +1058,13 @@ function renderWasmCheckboxes(kind) {
 }
 
 function resetLiveTable() {
+  els.wasmStatusPill.textContent = '';
   stopElapsedTimer();
   liveResults.clear();
   inspectedResult = null;
   inspectorShowAll = false;
   els.inspectorBox.hidden = true;
-  els.liveBody.innerHTML = '<tr><td colspan="6" class="empty-cell">Results appear here. Each solver runs on your own CPU.</td></tr>';
+  els.liveBody.innerHTML = '<tr><td colspan="6" class="empty-cell">No runs yet.</td></tr>';
 }
 
 function startElapsedTimer() {
@@ -1105,7 +1107,7 @@ function stopAllWorkers() {
 
 els.stopRaceBtn.addEventListener('click', () => {
   stopAllWorkers();
-  els.wasmStatusPill.textContent = 'cancelled';
+  els.wasmStatusPill.textContent = 'Stopped';
 });
 
 function isLiveVerified(r) {
@@ -1147,7 +1149,7 @@ function renderLiveTable() {
       continue;
     }
     if (!r.ok) {
-      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="5" class="res-err" style="white-space:normal">✗ ${escapeHtml(r.error || 'failed')}</td></tr>`);
+      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="5" class="res-err" style="white-space:normal">${escapeHtml(r.error || 'failed')}</td></tr>`);
       continue;
     }
     const v = r.verification;
@@ -1158,11 +1160,11 @@ function renderLiveTable() {
     const st = escapeHtml(r.status);
     const hasReference = Boolean(currentProblem && !modelModified);
     const expectsStatus = hasReference && ['infeasible', 'unbounded'].includes(currentProblem.expected_status);
-    let verBadge = `<span class="res">${st}</span>`;
+    let verBadge = `<span class="res">${st}, not checked</span>`;
     if (expectsStatus || v) {
       verBadge = verified
-        ? `<span class="res res-ok">✓ ${st}</span>`
-        : `<span class="res res-err">✗ ${st}, check failed</span>`;
+        ? `<span class="res">${st}</span>`
+        : `<span class="res res-err">${st}, wrong</span>`;
     }
 
     // Native vs Browser timing comparison when on an unmodified benchmark problem
@@ -1171,7 +1173,7 @@ function renderLiveTable() {
       const nr = currentProblem.results[s.id];
       if (nr && isResultVerified(nr) && nr.time_ms > 0) {
         const ratio = r.elapsed_ms / Math.max(nr.time_ms, 0.01);
-        nativeSub = `<span class="native-sub">native ${fmtMs(nr.time_ms)}, ${fmtRatio(ratio)}</span>`;
+        nativeSub = `<span class="native-sub">${fmtRatio(ratio)} native</span>`;
       }
     }
 
@@ -1200,16 +1202,17 @@ function inspectSolver(solverId) {
   inspectedResult = { id: solverId, ...r };
   inspectorShowAll = false;
   els.inspectorBox.hidden = false;
-  els.inspectorTitle.textContent = `${solverId} — ${r.status}${r.objective_exact ? ` (${r.objective_exact})` : r.objective != null ? ` (${fmtObj(r.objective)})` : ''}`;
+  els.inspectorTitle.textContent = `${solverId}: ${r.status}${r.objective_exact ? ` (${r.objective_exact})` : r.objective != null ? ` (${fmtObj(r.objective)})` : ''}`;
   renderInspectorBody();
 }
 
 function renderInspectorBody() {
   const r = inspectedResult;
   if (!r) return;
+  els.inspectorTools.hidden = Boolean(r.iisMembers);
   if (r.iisMembers) {
     els.inspectorContent.innerHTML = r.iisMembers.length === 0
-      ? '<div class="empty-cell">Model is feasible — no IIS.</div>'
+      ? '<div class="empty-cell">The model is feasible, so nothing conflicts.</div>'
       : `<table><thead><tr><th>Kind</th><th>Name</th><th>Expression</th></tr></thead><tbody>${r.iisMembers.map((m) => `<tr><td><span class="cap-tag">${escapeHtml(m.kind)}</span></td><td class="mono"><strong>${escapeHtml(m.name)}</strong></td><td class="mono">${escapeHtml(m.expr)}</td></tr>`).join('')}</tbody></table>`;
     return;
   }
@@ -1223,14 +1226,14 @@ function renderInspectorBody() {
     return true;
   });
   if (filtered.length === 0) {
-    els.inspectorContent.innerHTML = '<div class="empty-cell">No matching non-zero variables (toggle "Show zeros").</div>';
+    els.inspectorContent.innerHTML = '<div class="empty-cell">No variables to show. Zero values are hidden unless you turn on "Show zeros".</div>';
     return;
   }
 
   const limit = inspectorShowAll ? filtered.length : Math.min(filtered.length, INSPECTOR_PAGE);
   const head = isExact
     ? '<tr><th>Variable</th><th class="num">Exact</th><th class="num">Float</th></tr>'
-    : '<tr><th>Variable</th><th class="num">Value</th><th>Type</th><th class="num">Reduced Cost</th></tr>';
+    : '<tr><th>Variable</th><th class="num">Value</th><th>Type</th><th class="num">Reduced cost</th></tr>';
   const body = filtered.slice(0, limit).map((v) => isExact
     ? `<tr><td class="mono">${escapeHtml(v.name)}</td><td class="num">${escapeHtml(v.value_exact)}</td><td class="num">${fmtObj(v.value)}</td></tr>`
     : `<tr><td class="mono">${escapeHtml(v.name)}</td><td class="num">${fmtObj(v.value)}</td><td><span class="cap-tag">${escapeHtml(v.kind)}</span></td><td class="num">${fmtObj(v.reduced_cost)}</td></tr>`
@@ -1238,10 +1241,10 @@ function renderInspectorBody() {
 
   const capBar = filtered.length > limit
     ? `<div class="inspector-cap-bar">
-         <span>Showing ${limit.toLocaleString()} of ${filtered.length.toLocaleString()} matching variables</span>
+         <span>Showing ${limit.toLocaleString()} of ${filtered.length.toLocaleString()} variables</span>
          <button id="inspector-show-all" class="btn btn-ghost btn-sm">Show all (${filtered.length.toLocaleString()})</button>
        </div>`
-    : `<div class="inspector-cap-bar"><span>Showing all ${filtered.length.toLocaleString()} matching variables</span></div>`;
+    : `<div class="inspector-cap-bar"><span>${filtered.length.toLocaleString()} shown</span></div>`;
 
   els.inspectorContent.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>${capBar}`;
   const allBtn = document.getElementById('inspector-show-all');
@@ -1283,7 +1286,7 @@ function runRustSolver(solverId, modelText, format) {
 
 function runHighsSolver(parsed, modelText, format) {
   if (parsed.info?.has_quadratic) {
-    return Promise.resolve({ ok: false, error: 'highs-js WASM LP parser does not support QP blocks (native HiGHS supports QP)', elapsed_ms: 0 });
+    return Promise.resolve({ ok: false, error: 'The browser build of HiGHS cannot read QPs', elapsed_ms: 0 });
   }
   return new Promise((resolve) => {
     const w = new Worker('./workers/highs-worker.js');
@@ -1332,7 +1335,7 @@ function runHighsSolver(parsed, modelText, format) {
 
 async function runGlpkSolver(parsed, modelText, format) {
   if (!parsed.glpk_json) {
-    return { ok: false, error: 'GLPK does not support quadratic objectives (LP/MIP only)', elapsed_ms: 0 };
+    return { ok: false, error: 'GLPK does not support QP', elapsed_ms: 0 };
   }
   try {
     const glpk = await GLPK();
@@ -1390,7 +1393,7 @@ async function runRace() {
   const format = els.formatSelect.value;
   const selected = [...els.solverChecks.querySelectorAll('input:checked:not(:disabled)')].map((i) => i.value);
   if (selected.length === 0) {
-    showAlert('Select at least one WASM solver to run.');
+    showAlert('Choose at least one solver.');
     return;
   }
   const parallel = els.parallelMode.checked;
@@ -1399,13 +1402,13 @@ async function runRace() {
   els.exactBtn.disabled = true;
   els.iisBtn.disabled = true;
   els.stopRaceBtn.hidden = false;
-  els.wasmStatusPill.textContent = 'parsing…';
+  els.wasmStatusPill.textContent = 'Reading the model';
 
   const needExports = selected.includes('highs') || selected.includes('glpk');
   const parsedMsg = await callRustHelper('dispatch', { action: 'parse_info', model: modelText, format, exports: needExports });
   if (!parsedMsg.result.ok) {
     stopAllWorkers();
-    els.wasmStatusPill.textContent = 'parse error';
+    els.wasmStatusPill.textContent = 'The model could not be read';
     els.liveBody.innerHTML = `<tr><td colspan="6" class="cell-err">${escapeHtml(parsedMsg.result.error)}</td></tr>`;
     return;
   }
@@ -1420,7 +1423,7 @@ async function runRace() {
   startElapsedTimer();
 
   if (parallel) {
-    els.wasmStatusPill.textContent = `racing ${selected.length} WASM solvers…`;
+    els.wasmStatusPill.textContent = `0 of ${selected.length} finished`;
     let doneCount = 0;
     await Promise.all(selected.map(async (id) => {
       const r = await runSingleWasm(id, parsed, modelText, format);
@@ -1428,7 +1431,7 @@ async function runRace() {
       liveResults.set(id, r);
       doneCount++;
       renderLiveTable();
-      els.wasmStatusPill.textContent = doneCount < selected.length ? `${doneCount}/${selected.length} finished…` : 'complete (parallel)';
+      els.wasmStatusPill.textContent = doneCount < selected.length ? `${doneCount} of ${selected.length} finished` : 'Done';
     }));
   } else {
     for (let i = 0; i < selected.length; i++) {
@@ -1436,13 +1439,13 @@ async function runRace() {
       const id = selected[i];
       liveResults.set(id, { running: true, startedAt: performance.now() });
       renderLiveTable();
-      els.wasmStatusPill.textContent = `running ${id} (${i + 1}/${selected.length})…`;
+      els.wasmStatusPill.textContent = `Running ${i + 1} of ${selected.length}`;
       const r = await runSingleWasm(id, parsed, modelText, format);
       if (runCancelled) break;
       liveResults.set(id, r);
       renderLiveTable();
     }
-    if (!runCancelled) els.wasmStatusPill.textContent = 'complete (sequential)';
+    if (!runCancelled) els.wasmStatusPill.textContent = 'Done';
   }
 
   stopElapsedTimer();
@@ -1456,11 +1459,11 @@ els.raceBtn.addEventListener('click', runRace);
 
 async function runExact() {
   hideAlert();
-  els.wasmStatusPill.textContent = 'exact rational LP…';
+  els.wasmStatusPill.textContent = 'Solving';
   const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'exact', model: getActiveModelText(), format: els.formatSelect.value });
-  els.wasmStatusPill.textContent = result.ok ? `exact (${fmtMs(elapsed_ms)})` : 'exact error';
+  els.wasmStatusPill.textContent = result.ok ? `Solved in ${fmtMs(elapsed_ms)}` : 'Failed';
   if (!result.ok) {
-    showAlert(`Exact LP: ${result.error}`);
+    showAlert(result.error);
     return;
   }
   liveResults.set('feasible (exact)', { ...result, elapsed_ms });
@@ -1469,18 +1472,18 @@ async function runExact() {
 
 async function runIis() {
   hideAlert();
-  els.wasmStatusPill.textContent = 'computing IIS…';
+  els.wasmStatusPill.textContent = 'Searching';
   const { result, elapsed_ms } = await callRustHelper('dispatch', { action: 'iis', model: getActiveModelText(), format: els.formatSelect.value });
-  els.wasmStatusPill.textContent = result.ok ? `IIS (${fmtMs(elapsed_ms)})` : 'IIS error';
+  els.wasmStatusPill.textContent = result.ok ? `Finished in ${fmtMs(elapsed_ms)}` : 'Failed';
   if (!result.ok) {
-    showAlert(`IIS: ${result.error}`);
+    showAlert(result.error);
     return;
   }
   inspectedResult = { id: 'feasible IIS', status: result.infeasible ? 'infeasible' : 'feasible', iisMembers: result.members };
   els.inspectorBox.hidden = false;
   els.inspectorTitle.textContent = result.infeasible
-    ? `IIS: ${result.members.length} conflicting members (${result.minimal ? 'proven minimal' : 'not minimal'})`
-    : 'IIS: Model is feasible';
+    ? `${result.members.length} constraints and bounds conflict${result.minimal ? '' : ' (there may be a smaller set)'}`
+    : 'No conflict';
   renderInspectorBody();
 }
 
@@ -1570,7 +1573,7 @@ els.shareModelBtn.addEventListener('click', async () => {
   } else {
     const text = getActiveModelText();
     if (text.length > 64_000) {
-      showAlert('Model exceeds 64 KB — link sharing is limited to compact models.');
+      showAlert('This model is too long for a link. The limit is 64 KB.');
       return;
     }
     const bytes = new TextEncoder().encode(text);
@@ -1583,7 +1586,7 @@ els.shareModelBtn.addEventListener('click', async () => {
   }
   try { await navigator.clipboard.writeText(url); } catch (_) {}
   const orig = els.shareModelBtn.textContent;
-  els.shareModelBtn.textContent = 'Copied!';
+  els.shareModelBtn.textContent = 'Copied';
   setTimeout(() => { els.shareModelBtn.textContent = orig; }, 1400);
 });
 

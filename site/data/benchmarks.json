@@ -9,7 +9,7 @@
     {
       "browser_ready": true,
       "constrs": 27,
-      "description": "Classic small Netlib LP (32 vars, 27 rows) \u2014 solver startup baseline.",
+      "description": "Small Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_afiro",
       "integers": 0,
@@ -118,7 +118,7 @@
     {
       "browser_ready": true,
       "constrs": 56,
-      "description": "Classic small Netlib LP (97 vars, 56 rows).",
+      "description": "Small Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_adlittle",
       "integers": 0,
@@ -227,7 +227,7 @@
     {
       "browser_ready": true,
       "constrs": 821,
-      "description": "Medium Netlib LP (1,571 vars, 821 rows).",
+      "description": "Medium Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_25fv47",
       "integers": 0,
@@ -336,7 +336,7 @@
     {
       "browser_ready": true,
       "constrs": 2324,
-      "description": "Brookhaven energy system Netlib LP (3,489 vars, 2,324 rows).",
+      "description": "Brookhaven energy system Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_bnl2",
       "integers": 0,
@@ -445,7 +445,7 @@
     {
       "browser_ready": true,
       "constrs": 2262,
-      "description": "Large sparse Netlib LP (9,799 vars, 2,262 rows).",
+      "description": "Large sparse Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_80bau3b",
       "integers": 0,
@@ -554,7 +554,7 @@
     {
       "browser_ready": true,
       "constrs": 2171,
-      "description": "Challenging large Netlib LP (5,167 vars, 2,171 rows, 35k nonzeros).",
+      "description": "Large Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_d2q06c",
       "integers": 0,
@@ -663,7 +663,7 @@
     {
       "browser_ready": true,
       "constrs": 2030,
-      "description": "Notoriously challenging economic planning Netlib LP (4,883 vars, 2,030 rows).",
+      "description": "Economic planning LP from Netlib.",
       "expected_status": "optimal",
       "id": "netlib_pilot87",
       "integers": 0,
@@ -764,7 +764,7 @@
     {
       "browser_ready": true,
       "constrs": 3136,
-      "description": "Large structured Netlib LP (9,408 vars, 3,136 rows, 151k nonzeros).",
+      "description": "Large Netlib LP.",
       "expected_status": "optimal",
       "id": "netlib_maros_r7",
       "integers": 0,
@@ -873,7 +873,7 @@
     {
       "browser_ready": true,
       "constrs": 14694,
-      "description": "Kennington multi-commodity network LP (21,349 vars, 14,694 rows).",
+      "description": "Kennington multi-commodity network LP.",
       "expected_status": "optimal",
       "id": "kennington_ken11",
       "integers": 0,
@@ -982,7 +982,7 @@
     {
       "browser_ready": true,
       "constrs": 9881,
-      "description": "Kennington patient distribution network LP (28,655 vars, 9,881 rows).",
+      "description": "Kennington patient distribution network LP.",
       "expected_status": "optimal",
       "id": "kennington_pds06",
       "integers": 0,
@@ -1091,7 +1091,7 @@
     {
       "browser_ready": true,
       "constrs": 18,
-      "description": "MIPLIB airline fleet assignment model (general-integer MIP).",
+      "description": "MIPLIB airline fleet assignment model.",
       "expected_status": "optimal",
       "id": "miplib_flugpl",
       "integers": 11,
@@ -1192,7 +1192,7 @@
     {
       "browser_ready": true,
       "constrs": 34,
-      "description": "MIPLIB 2017 facility location MIP (48 vars, 34 rows).",
+      "description": "MIPLIB 2017 facility location MIP.",
       "expected_status": "optimal",
       "id": "miplib_gr4x6",
       "integers": 24,
@@ -1293,7 +1293,7 @@
     {
       "browser_ready": true,
       "constrs": 29,
-      "description": "MIPLIB fixed-charge network design MIP (188 vars, 29 rows).",
+      "description": "MIPLIB fixed-charge network design MIP.",
       "expected_status": "optimal",
       "id": "miplib_gt2",
       "integers": 188,
@@ -1572,7 +1572,7 @@
     {
       "browser_ready": true,
       "constrs": 133,
-      "description": "Classic MIPLIB 0-1 MIP (201 binary variables).",
+      "description": "MIPLIB 0-1 MIP.",
       "expected_status": "optimal",
       "id": "miplib_p0201",
       "integers": 201,
@@ -1859,7 +1859,7 @@
     {
       "browser_ready": true,
       "constrs": 212,
-      "description": "MIPLIB combinatorial 0-1 MIP (260 vars, 212 rows) \u2014 strong branch-and-cut test.",
+      "description": "MIPLIB combinatorial 0-1 MIP.",
       "expected_status": "optimal",
       "id": "miplib_misc07",
       "integers": 259,
@@ -1952,7 +1952,7 @@
     {
       "browser_ready": true,
       "constrs": 27,
-      "description": "MIPLIB 2017 general-integer cutting-plane benchmark (30 general integers).",
+      "description": "MIPLIB 2017 general-integer MIP.",
       "expected_status": "optimal",
       "id": "miplib_gen_ip054",
       "integers": 30,
@@ -1997,7 +1997,7 @@
     {
       "browser_ready": true,
       "constrs": 479,
-      "description": "MIPLIB fixed-charge network flow MIP (842 vars, 479 rows).",
+      "description": "MIPLIB fixed-charge network flow MIP.",
       "expected_status": "optimal",
       "id": "miplib_aflow30a",
       "integers": 421,
@@ -2066,7 +2066,7 @@
     {
       "browser_ready": true,
       "constrs": 426,
-      "description": "MIPLIB airline crew scheduling set-partitioning MIP (7,195 binary vars).",
+      "description": "MIPLIB airline crew scheduling set-partitioning MIP.",
       "expected_status": "optimal",
       "id": "miplib_air05",
       "integers": 7195,
@@ -2143,7 +2143,7 @@
     {
       "browser_ready": true,
       "constrs": 1026,
-      "description": "MIPLIB 2017 benchmark instance (2,298 vars, 1,026 rows).",
+      "description": "MIPLIB 2017 benchmark instance.",
       "expected_status": "optimal",
       "id": "miplib_binkar10_1",
       "integers": 170,
@@ -2204,7 +2204,7 @@
     {
       "browser_ready": true,
       "constrs": 32,
-      "description": "MIPLIB 2017 airline crew scheduling set-partitioning MIP (4,516 binary vars).",
+      "description": "MIPLIB 2017 airline crew scheduling set-partitioning MIP.",
       "expected_status": "optimal",
       "id": "miplib_eil33_2",
       "integers": 4516,
@@ -2257,7 +2257,7 @@
     {
       "browser_ready": true,
       "constrs": 50,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros small convex QP (100 vars, 50 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros small convex QP.",
       "expected_status": "optimal",
       "id": "qp_cvxqp1_s",
       "integers": 0,
@@ -2326,7 +2326,7 @@
     {
       "browser_ready": true,
       "constrs": 500,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP (1,000 vars, 500 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP.",
       "expected_status": "optimal",
       "id": "qp_cvxqp1_m",
       "integers": 0,
@@ -2395,7 +2395,7 @@
     {
       "browser_ready": true,
       "constrs": 250,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP (1,000 vars, 250 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros medium convex QP.",
       "expected_status": "optimal",
       "id": "qp_cvxqp2_m",
       "integers": 0,
@@ -2464,7 +2464,7 @@
     {
       "browser_ready": true,
       "constrs": 750,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros constrained convex QP (1,000 vars, 750 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros constrained convex QP.",
       "expected_status": "optimal",
       "id": "qp_cvxqp3_m",
       "integers": 0,
@@ -2533,7 +2533,7 @@
     {
       "browser_ready": true,
       "constrs": 2401,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros optimal control convex QP (2,597 vars, 2,401 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros optimal control convex QP.",
       "expected_status": "optimal",
       "id": "qp_cont_050",
       "integers": 0,
@@ -2602,7 +2602,7 @@
     {
       "browser_ready": true,
       "constrs": 1000,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros 3D PDE-constrained convex QP (3,873 vars, 1,000 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros 3D PDE-constrained convex QP.",
       "expected_status": "optimal",
       "id": "qp_aug3dqp",
       "integers": 0,
@@ -2671,7 +2671,7 @@
     {
       "browser_ready": true,
       "constrs": 700,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros sparse convex QP (2,500 vars, 700 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros sparse convex QP.",
       "expected_status": "optimal",
       "id": "qp_mosarqp1",
       "integers": 0,
@@ -2734,7 +2734,7 @@
     {
       "browser_ready": true,
       "constrs": 5000,
-      "description": "Maros\u2013M\u00e9sz\u00e1ros large convex QP (10,000 vars, 5,000 rows).",
+      "description": "Maros\u2013M\u00e9sz\u00e1ros large convex QP.",
       "expected_status": "optimal",
       "id": "qp_cvxqp1_l",
       "integers": 0,
@@ -2803,7 +2803,7 @@
     {
       "browser_ready": true,
       "constrs": 3,
-      "description": "Contradictory linear bounds (x+y+z >= 12, x+y <= 5, z <= 4). Expected: infeasible.",
+      "description": "Contradictory linear bounds (x+y+z >= 12, x+y <= 5, z <= 4).",
       "expected_status": "infeasible",
       "id": "edge_infeas_lp_bounds",
       "integers": 0,
@@ -2864,7 +2864,7 @@
     {
       "browser_ready": true,
       "constrs": 3,
-      "description": "Individually feasible rows whose positive combination violates upper bound. Expected: infeasible.",
+      "description": "Each row can be satisfied alone, but a positive combination of them breaks an upper bound.",
       "expected_status": "infeasible",
       "id": "edge_infeas_lp_farkas",
       "integers": 0,
@@ -2925,7 +2925,7 @@
     {
       "browser_ready": true,
       "constrs": 1,
-      "description": "LP relaxation is feasible (obj 2.5), but 2*sum(b_i) = 9 has no binary solution. Expected: infeasible.",
+      "description": "LP relaxation is feasible (obj 2.5), but 2*sum(b_i) = 9 has no binary solution.",
       "expected_status": "infeasible",
       "id": "edge_infeas_mip_parity",
       "integers": 10,
@@ -2984,7 +2984,7 @@
     {
       "browser_ready": true,
       "constrs": 2,
-      "description": "Feasible LP with unbounded maximization ray. Expected: unbounded.",
+      "description": "The objective can be improved without limit.",
       "expected_status": "unbounded",
       "id": "edge_unbounded_lp",
       "integers": 0,
@@ -3045,7 +3045,7 @@
     {
       "browser_ready": true,
       "constrs": 4,
-      "description": "11-order-of-magnitude coefficient span (1e-5 to 1e+6) testing unscaled 1e-6 accuracy.",
+      "description": "Coefficients range from 1e-5 to 1e+6.",
       "expected_status": "optimal",
       "id": "edge_ill_cond_lp",
       "integers": 0,
@@ -3154,7 +3154,7 @@
     {
       "browser_ready": true,
       "constrs": 2,
-      "description": "Strictly convex QP over an empty polytope (x+y >= 8, 2x+y <= 6, x,y >= 0). Expected: infeasible.",
+      "description": "Strictly convex QP over an empty polytope (x+y >= 8, 2x+y <= 6, x,y >= 0).",
       "expected_status": "infeasible",
       "id": "edge_infeas_qp",
       "integers": 0,

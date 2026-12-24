@@ -1,40 +1,41 @@
 # solver-arena
 
-Interactive WebAssembly arena and reproducible single-threaded benchmark leaderboard comparing 8 open-source LP, QP, and MIP optimization solvers on **unscaled 1e-5 correctness** and **solve-only speed**.
+Benchmarks for eight open-source LP, QP and MIP solvers. Every result is checked against the original model, and five of the solvers can also be run in the browser.
 
-> **Disclosure:** Created and maintained by the author of [feasible](https://github.com/cgaray/feasible). Every benchmark runner, C shim, tolerance setting, model file, and verifier is open-source here — pull requests adding harder instances, solvers, or fairer tuning are welcome.
+The author also wrote [feasible](https://github.com/cgaray/feasible), one of the solvers ranked here. The benchmark code, C shims, tolerances, model files and checker are all in this repository. Pull requests with harder problems, more solvers or fairer settings are welcome.
 
-## Solvers Compared
+## Solvers
 
-| Solver | Version | Runtime | Language | License | Capabilities |
+| Solver | Version | Runs in | Language | License | Supports |
 |---|---|---|---|---|---|
-| [feasible](https://github.com/cgaray/feasible) | 0.3.3+ | **WASM + Native** | Rust | MIT / Apache-2.0 | LP, QP, MIP, MIQP, Exact, IIS |
-| [HiGHS](https://highs.dev) | 1.16.0 | **WASM + Native** | C++ | MIT | LP, QP, MIP |
-| [SCIP](https://scipopt.org) | 10.0 | Native Only | C / C++ | Apache-2.0 | LP, MIP |
-| [COIN-OR CBC](https://github.com/coin-or/Cbc) | 2.10.13 | Native Only | C++ | EPL-2.0 | LP, MIP |
-| [GLPK](https://www.gnu.org/software/glpk/) | 5.0 | **WASM + Native** | C | GPL-3.0 | LP, MIP |
-| [Clarabel](https://clarabel.org) | 0.11.1 | **WASM + Native** | Rust | Apache-2.0 | LP, QP |
-| [microlp](https://github.com/Specy/microlp) | 0.7.0 | **WASM + Native** | Rust | MIT | LP, MIP |
-| [lp_solve](https://lpsolve.sourceforge.net) | 5.5 | Native Only | C | LGPL-2.1 | LP, MIP |
+| [feasible](https://github.com/cgaray/feasible) | 0.3.3+ | Browser and native | Rust | MIT / Apache-2.0 | LP, QP, MIP, MIQP, Exact, IIS |
+| [HiGHS](https://highs.dev) | 1.16.0 | Browser and native | C++ | MIT | LP, QP, MIP |
+| [SCIP](https://scipopt.org) | 10.0 | Native only | C / C++ | Apache-2.0 | LP, MIP |
+| [COIN-OR CBC](https://github.com/coin-or/Cbc) | 2.10.13 | Native only | C++ | EPL-2.0 | LP, MIP |
+| [GLPK](https://www.gnu.org/software/glpk/) | 5.0 | Browser and native | C | GPL-3.0 | LP, MIP |
+| [Clarabel](https://clarabel.org) | 0.11.1 | Browser and native | Rust | Apache-2.0 | LP, QP |
+| [microlp](https://github.com/Specy/microlp) | 0.7.0 | Browser and native | Rust | MIT | LP, MIP |
+| [lp_solve](https://lpsolve.sourceforge.net) | 5.5 | Native only | C | LGPL-2.1 | LP, MIP |
 
-## Methodology Highlights
-- **Apples-to-Apples Per-Class Rankings**: Separate leaderboards for **LP (Netlib & Kennington)**, **MIP (MIPLIB 2017)**, **QP (Maros–Mészáros)**, and **Edge Cases (Infeasible / Unbounded / Ill-Conditioned)** so every ranked solver in a category solves the exact same problem set.
-- **In-Process Solve-Only Timing**: Every native solver (`libhighs`, `libglpk`, `libCbc`, `russcip`, `feasible`, `clarabel`, `microlp`, `lpsolve`) is called in-process with model construction excluded from timing (`threads=1`, `mip_rel_gap=1e-4`, `timeout=30s`, median of 3 for solves <= 250 ms).
-- **1e-5 Unscaled Verification & Status Checks**: Every returned primal solution is verified against the original unscaled model (`max viol <= 1e-5`, relative objective error `<= 1e-4` vs official `miplib2017-v31.solu` / analytical / consensus reference), and infeasible/unbounded edge cases verify exact status reporting.
-- **100% Browser-Ready Live WASM Arena**: All 38 problems (`.lp` and `.mps.gz`) load in the browser with **Sequential (accurate)** and **Parallel (race)** modes across 5 WASM solvers.
+## Method
 
-## Login Screen
+- LP (Netlib and Kennington), MIP (MIPLIB 2017), QP (Maros–Mészáros) and edge cases are ranked separately. Within a ranking every solver runs the same problems, except that the infeasible QP edge case only goes to solvers that support QP.
+- Solvers are called in-process with one thread, a 1e-4 MIP gap and a 30 s limit. Building the model is not timed. Solves of 250 ms or less are the median of three runs.
+- A solution may not violate the unscaled model by more than 1e-5, and its objective must be within 1e-4 (relative) of the reference. On infeasible and unbounded models the solver has to report the right status.
+- All 38 problems load in the browser. Solvers run one at a time unless you choose to run them all at once.
+
+## Login screen
 
 Cloudflare Access serves the login screen, so it is not part of the deployed site. The matching template and the steps to apply it are in [`access/`](access/README.md).
 
-## Local Preview
+## Local preview
 
 ```sh
 python3 -m http.server 8080 --directory site
 # open http://localhost:8080
 ```
 
-## Re-Run Native Benchmarks
+## Rerun the native benchmarks
 
 ```sh
 # Install system libraries (macOS Homebrew example):

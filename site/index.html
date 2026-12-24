@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>solver-arena — LP, QP &amp; MIP Solver Benchmarks &amp; Run it in your browser</title>
-  <meta name="description" content="Reproducible single-threaded LP, QP, and MIP solver benchmarks with unscaled verification and a live WebAssembly browser arena." />
-  <meta property="og:title" content="solver-arena — Open-Source LP, QP &amp; MIP Solver Benchmarks &amp; WASM Arena" />
-  <meta property="og:description" content="Open-source optimization solvers compared in-process (solve-only timing, 1 thread, 1e-4 gap, unscaled residual verifier) plus live WebAssembly runs in your browser." />
+  <title>solver-arena: LP, QP and MIP solver benchmarks</title>
+  <meta name="description" content="Single-threaded solve times and checked results for eight open-source LP, QP and MIP solvers. Five of them also run in the browser." />
+  <meta property="og:title" content="solver-arena: LP, QP and MIP solver benchmarks" />
+  <meta property="og:description" content="Single-threaded solve times and checked results for eight open-source LP, QP and MIP solvers. Five of them also run in the browser." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://solverarena.dev" />
   <meta property="og:image" content="https://solverarena.dev/og-image.png" />
@@ -62,7 +62,7 @@
           <h1 id="lb-title">Solver rankings</h1>
           <p id="lb-subtitle" class="lede"></p>
           <p id="subset-notice" class="subset-notice" hidden>
-            Solvers support different problem classes, so this overview only sorts by total verified solves. Pick LP, MIP, QP or edge cases for a like-for-like ranking.
+            These solvers were not all run on the same problems, because some do not support MIP or QP.
           </p>
 
           <table id="leaderboard-table" class="lanes">
@@ -79,21 +79,20 @@
             <tbody id="leaderboard-body"></tbody>
           </table>
           <div id="lane-key" class="lane-key" aria-hidden="true">
-            <span><i class="dot"></i>One problem</span>
-            <span><i class="dot dot-best"></i>Fastest verified solve</span>
-            <span><i class="dot dot-out"></i>Timed out</span>
-            <span><i class="dot dot-fail"></i>Failed or wrong</span>
-            <span><i class="key-mean"></i>Shifted geometric mean</span>
+            <span><i class="dot"></i>Problem</span>
+            <span><i class="dot dot-best"></i>Fastest</span>
+            <span id="key-out"><i class="dot dot-out"></i>Timed out</span>
+            <span id="key-fail"><i class="dot dot-fail"></i>Error or wrong result</span>
+            <span><i class="key-mean"></i>Mean</span>
           </div>
           <div id="lane-tip" class="lane-tip" role="status" hidden></div>
-          <div id="config-strip" class="config-strip">Loading benchmark configuration…</div>
+          <div id="config-strip" class="config-strip"></div>
         </div>
       </div>
 
       <div class="wrap section">
         <div class="section-head">
-          <h2>Every problem, every solver</h2>
-          <p class="muted">Select a problem to see its results and run it in your browser. Select a column heading to sort.</p>
+          <h2>Results by problem</h2>
         </div>
         <div class="table-wrap matrix-scroll">
           <table id="matrix-table">
@@ -101,7 +100,7 @@
             <tbody id="matrix-body"></tbody>
           </table>
         </div>
-        <p class="matrix-key muted"><span class="swatch cell-best">Fastest</span><span class="swatch cell-h2">Within 1.5×</span><span class="swatch cell-h3">Within 3×</span><span class="swatch cell-h4">Slower</span><span>(inf) and (unb) mark a correctly reported infeasible or unbounded model.</span></p>
+        <p class="matrix-key muted"><span class="swatch cell-best">Fastest</span><span class="swatch cell-h2">Within 1.5×</span><span class="swatch cell-h3">Within 3×</span><span class="swatch cell-h4">Slower</span><span id="matrix-status-key">inf: infeasible, unb: unbounded</span></p>
       </div>
     </section>
 
@@ -110,14 +109,9 @@
       <div class="band band-short">
         <div class="wrap">
           <div id="explorer-bar" class="explorer-bar">
-            <div class="header-group">
-              <button id="back-to-lb" class="btn btn-band">← Leaderboard</button>
-            </div>
-            <div class="header-group picker">
-              <button id="prev-problem-btn" class="btn btn-band" title="Previous problem" aria-label="Previous problem">←</button>
-              <select id="problem-select" class="select" aria-label="Problem"></select>
-              <button id="next-problem-btn" class="btn btn-band" title="Next problem" aria-label="Next problem">→</button>
-            </div>
+            <select id="problem-select" class="select" aria-label="Problem"></select>
+            <button id="prev-problem-btn" class="btn btn-band">Previous</button>
+            <button id="next-problem-btn" class="btn btn-band">Next</button>
           </div>
           <div id="problem-desc-card" class="problem-summary"></div>
         </div>
@@ -126,7 +120,7 @@
       <div class="wrap section">
       <div id="inline-alert" class="inline-alert" role="alert" hidden>
         <span id="inline-alert-text"></span>
-        <button id="inline-alert-close" class="btn btn-ghost btn-sm" aria-label="Dismiss message">✕</button>
+        <button id="inline-alert-close" class="btn btn-ghost btn-sm" >Dismiss</button>
       </div>
 
       <div id="explorer-grid" class="explorer-grid">
@@ -134,7 +128,7 @@
         <div id="native-card" class="card grid-native">
           <div class="card-header">
             <h2 id="native-card-title">Native results</h2>
-            <span id="native-card-sub" class="muted">Fastest verified first, bars on a log scale</span>
+            <span id="native-card-sub" class="muted">Bars use a log scale</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -156,27 +150,27 @@
         <!-- Live WASM Arena card -->
         <div id="arena-card" class="card grid-arena">
           <div class="card-header">
-            <h2>Run it in your browser</h2>
-            <span id="wasm-status-pill" class="pill">ready</span>
+            <h2>Browser run</h2>
+            <span id="wasm-status-pill" class="pill"></span>
           </div>
           <div class="arena-controls">
             <div id="arena-solver-checks" class="solver-checks"></div>
             <div class="action-buttons">
-              <button id="race-btn" class="btn btn-primary">Run selected solvers</button>
-              <label class="mode-toggle" title="Sequential runs one WASM solver at a time for contention-free timings; Parallel runs them simultaneously">
+              <button id="race-btn" class="btn btn-primary">Run</button>
+              <label class="mode-toggle">
                 <input id="parallel-mode" type="checkbox" />
-                Race in parallel <span class="muted">(noisier times)</span>
+                Run all at once (times are less reliable)
               </label>
               <button id="stop-race-btn" class="btn btn-danger btn-sm" hidden>Stop</button>
             </div>
             <div id="iis-callout" class="iis-callout" hidden>
-              <span>This model has no solution. Find the smallest set of constraints that conflict.</span>
-              <button id="iis-callout-btn" class="btn btn-primary btn-sm">Explain infeasibility</button>
+              <span>This model is infeasible.</span>
+              <button id="iis-callout-btn" class="btn btn-sm">Find the conflicting constraints</button>
             </div>
             <div class="action-buttons">
-              <span class="muted">More from feasible</span>
-              <button id="arena-exact-btn" class="btn btn-ghost btn-sm">Solve exactly</button>
-              <button id="arena-iis-btn" class="btn btn-ghost btn-sm">Explain infeasibility</button>
+              <span class="muted">With feasible only</span>
+              <button id="arena-exact-btn" class="btn btn-ghost btn-sm">Exact arithmetic</button>
+              <button id="arena-iis-btn" class="btn btn-ghost btn-sm">Conflicting constraints</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -199,8 +193,8 @@
           <div id="inspector-box" class="inspector-box" hidden>
             <div class="inspector-header">
               <strong id="inspector-title">Solution</strong>
-              <div class="header-group">
-                <input id="var-filter" class="input-sm" type="search" placeholder="Filter variables…" aria-label="Filter variables" />
+              <div id="inspector-tools" class="header-group">
+                <input id="var-filter" class="input-sm" type="search" placeholder="Filter by name" aria-label="Filter variables" />
                 <label class="check"><input id="show-zeros" type="checkbox" /> Show zeros</label>
               </div>
             </div>
@@ -212,18 +206,18 @@
         <div id="editor-card" class="card grid-editor">
           <div class="card-header">
             <div class="header-group">
-              <h2>Model source</h2>
+              <h2>Model</h2>
               <select id="format-select" class="select select-xs" aria-label="Model file format">
                 <option value="auto" selected>Auto (LP/MPS)</option>
                 <option value="lp">CPLEX LP</option>
                 <option value="mps">Free MPS</option>
                 <option value="fixed_mps">Fixed MPS</option>
               </select>
-              <span id="modified-pill" class="pill pill-warn" hidden>Edited, so not checked against the reference</span>
+              <span id="modified-pill" class="pill pill-warn" hidden>Edited. Not checked against the reference.</span>
               <span id="editor-note" class="muted"></span>
             </div>
             <div class="header-group">
-              <label class="btn btn-ghost btn-sm" for="file-upload" tabindex="0">Upload file</label>
+              <label class="btn btn-ghost btn-sm" for="file-upload" tabindex="0">Open file</label>
               <input id="file-upload" type="file" accept=".lp,.mps,.gz,.txt" hidden />
               <button id="reset-model-btn" class="btn btn-ghost btn-sm">Reset</button>
               <button id="share-model-btn" class="btn btn-ghost btn-sm">Copy link</button>
@@ -231,7 +225,7 @@
           </div>
           <div id="editor-drop" class="editor-wrap">
             <textarea id="model-editor" spellcheck="false" autocomplete="off" aria-label="LP or MPS model editor"></textarea>
-            <div class="drop-overlay" aria-hidden="true">Drop .lp, .mps, or .gz model file to load</div>
+            <div class="drop-overlay" aria-hidden="true">Drop to open</div>
           </div>
         </div>
       </div>
@@ -240,21 +234,15 @@
 
     <!-- VIEW 3: METHODOLOGY & DISCLOSURE -->
     <section id="view-methodology" class="view" role="tabpanel" aria-labelledby="tab-methodology">
-      <div class="band band-short">
-        <div class="wrap">
-          <h1>How the numbers are made</h1>
-          <p class="lede">Hardware, tolerances, verification rules, known caveats and the steps to reproduce every result.</p>
-        </div>
+      <div class="wrap page-head">
+        <h1>Methodology</h1>
       </div>
       <div id="methodology-content" class="wrap section method"></div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="wrap">
-      <span>Built by the author of <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>, one of the solvers ranked here. <a href="#/methodology">Read the disclosure</a></span>
-      <span>Browser runs stay on your machine. <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">Source on GitHub</a></span>
-    </div>
+    <div class="wrap">Built by the author of <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>, one of the solvers ranked here.</div>
   </footer>
 
   <script type="module" src="app.js"></script>
