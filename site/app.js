@@ -66,13 +66,14 @@ const els = {
   lbTitle: document.getElementById('lb-title'),
   lbSubtitle: document.getElementById('lb-subtitle'),
   lbBody: document.getElementById('leaderboard-body'),
+  laneAxis: document.getElementById('lane-axis'),
+  laneTip: document.getElementById('lane-tip'),
   matrixHead: document.getElementById('matrix-head'),
   matrixBody: document.getElementById('matrix-body'),
   explorerBar: document.getElementById('explorer-bar'),
   prevProblemBtn: document.getElementById('prev-problem-btn'),
   nextProblemBtn: document.getElementById('next-problem-btn'),
   problemSelect: document.getElementById('problem-select'),
-  problemBadges: document.getElementById('problem-badges'),
   backToLb: document.getElementById('back-to-lb'),
   inlineAlert: document.getElementById('inline-alert'),
   inlineAlertText: document.getElementById('inline-alert-text'),
@@ -261,7 +262,9 @@ function navigate(hash, { replace = false } = {}) {
       window.history.pushState(null, '', hash);
     }
   }
+  const before = activeView;
   applyRoute();
+  if (activeView !== before) window.scrollTo(0, 0);
 }
 
 function setActiveTab(viewName) {
@@ -380,24 +383,14 @@ async function init() {
   const wasmCount = benchData.solvers.filter((s) => s.wasm).length;
   const nativeOnlyCount = totalSolvers - wasmCount;
 
-  els.rtWasm.textContent = `WASM (${wasmCount})`;
-  els.rtNative.textContent = `Native-Only (${nativeOnlyCount})`;
-  els.nativeCardTitle.textContent = `Pre-Computed Native Results (${totalSolvers} Solvers)`;
-  els.nativeScaleTh.textContent = `Log (0.01ms–${benchData.timeout_secs}s)`;
+  els.rtWasm.textContent = `Browser (${wasmCount})`;
+  els.rtNative.textContent = `Native only (${nativeOnlyCount})`;
+  els.nativeCardTitle.textContent = `Native results, ${totalSolvers} solvers`;
+  els.nativeScaleTh.textContent = `0.01 ms to ${benchData.timeout_secs} s`;
 
   els.configStrip.innerHTML = `
-    <span>
-      <code>${escapeHtml(benchData.hardware)}</code> ·
-      <code>${benchData.threads || 1} thread</code> ·
-      <code>${benchData.timeout_secs}s limit</code> ·
-      <code>gap ${benchData.mip_rel_gap || '1e-4'}</code> ·
-      <code>tol ${benchData.feas_tol || '1e-5'}</code> ·
-      ${escapeHtml(benchData.generated_at)}
-    </span>
-    <span>
-      Built by the author of <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a> ·
-      <a href="#/methodology">Methodology &amp; caveats →</a>
-    </span>
+    <span>Measured ${escapeHtml(benchData.generated_at)} on ${escapeHtml(benchData.hardware)}. ${benchData.threads || 1} thread, ${benchData.timeout_secs} s limit, MIP gap ${benchData.mip_rel_gap || '1e-4'}, feasibility tolerance ${benchData.feas_tol || '1e-5'}.</span>
+    <a href="#/methodology">Methodology and caveats</a>
   `;
 
   renderProblemSelect();
@@ -421,21 +414,33 @@ els.runtimePills.forEach((btn) => {
   });
 });
 
+// "LP (Netlib & Kennington)" -> { short: "LP", source: "Netlib & Kennington" }
+function splitSuiteName(suite) {
+  const m = /^(.*?)\s*\((.*)\)$/.exec(suite.name);
+  if (suite.id === 'all' || suite.id === 'edge') return { short: m ? m[1] : suite.name, source: '' };
+  return m ? { short: m[1], source: m[2] } : { short: suite.name, source: '' };
+}
+
 function renderSuitePills() {
   els.suitePills.innerHTML = '';
   for (const s of benchData.suites) {
     const count = s.id === 'all'
       ? benchData.problems.length
       : benchData.problems.filter((p) => p.suite === s.id).length;
+    const { short, source } = splitSuiteName(s);
     const btn = document.createElement('button');
-    btn.className = `filter-pill${s.id === activeSuite ? ' active' : ''}`;
-    btn.textContent = `${s.name} (${count})`;
+    btn.className = `suite-tab${s.id === activeSuite ? ' active' : ''}`;
+    btn.setAttribute('aria-pressed', s.id === activeSuite ? 'true' : 'false');
+    btn.innerHTML = `<strong>${escapeHtml(short)}</strong><span>${count} problems${source ? `, ${escapeHtml(source)}` : ''}</span>`;
     btn.addEventListener('click', () => {
       matrixSort = { key: null, dir: 'asc' };
       navigate(suiteHash(s.id, activeRuntime));
     });
     els.suitePills.appendChild(btn);
   }
+  // Keep the chosen suite in view where the tabs scroll sideways
+  const current = els.suitePills.querySelector('.active');
+  if (current) els.suitePills.scrollLeft = current.offsetLeft - els.suitePills.offsetLeft - 12;
 }
 
 function filteredProblems() {
@@ -460,14 +465,8 @@ function renderLeaderboard() {
   const solvers = filteredSolvers(problems);
   const timeoutMs = benchData.timeout_secs * 1000;
   const isOverview = activeSuite === 'all';
-  const suiteMeta = benchData.suites.find((s) => s.id === activeSuite);
 
   els.subsetNotice.hidden = !isOverview;
-  els.lbTitle.textContent = `Rankings — ${suiteMeta ? suiteMeta.name : 'All Problems'}`;
-  els.lbSubtitle.textContent = isOverview
-    ? `Sorted by total verified solves, then SGM (${benchData.timeout_secs}s penalty)`
-    : `${problems.length} problems · ranked by verified solves, then solve-only SGM (10 ms shift)`;
-
   const winners = new Map();
   for (const p of problems) {
     let bestId = null;
@@ -514,64 +513,120 @@ function renderLeaderboard() {
   });
 
   const bestSgm = rows.reduce((m, r) => (r.sgm != null && r.sgm < m ? r.sgm : m), Infinity);
-  const maxSgm = rows.reduce((m, r) => (r.sgm != null && r.sgm > m ? r.sgm : m), 1);
+
+  renderHeadline(rows, problems, isOverview);
+  els.laneAxis.innerHTML = LANE_TICKS
+    .map(([ms, label]) => `<span style="left:${lanePos(ms).toFixed(2)}%">${label}</span>`)
+    .join('');
+
+  const grid = LANE_TICKS.map(([ms]) => `<i class="tick" style="left:${lanePos(ms).toFixed(2)}%"></i>`).join('');
 
   els.lbBody.innerHTML = rows.map((r, idx) => {
     const s = r.solver;
-    const runtimeBadge = s.wasm
-      ? '<span class="pill pill-wasm">WASM + Native</span>'
-      : '<span class="pill">Native Only</span>';
-    const caps = s.supports.map((c) => `<span class="cap-tag">${escapeHtml(c)}</span>`).join('');
+    const dots = problems.map((p) => {
+      const res = p.results[s.id];
+      if (!res || res.status === 'unsupported') return '';
+      const ok = isResultVerified(res);
+      const timedOut = res.status === 'timeout';
+      const cls = ok ? (winners.get(p.id) === s.id ? 'dot-best' : '') : timedOut ? 'dot-out' : 'dot-fail';
+      const label = ok ? fmtMs(res.time_ms) : timedOut ? `over ${benchData.timeout_secs} s` : 'failed the check';
+      return `<a class="dot ${cls}" href="#/p/${encodeURIComponent(p.id)}" tabindex="-1" data-pid="${escapeHtml(p.id)}" data-tip="${escapeHtml(`${p.name}: ${label}`)}" style="left:${lanePos(ok ? res.time_ms : timeoutMs).toFixed(2)}%"></a>`;
+    }).join('');
 
-    const pctOk = r.applicable ? (100 * r.verified) / r.applicable : 0;
-    const pctTo = r.applicable ? (100 * r.timeouts) / r.applicable : 0;
-    const pctErr = r.applicable ? (100 * r.failed) / r.applicable : 0;
     const breakdown = [
       `${r.verified} verified`,
-      r.timeouts ? `${r.timeouts} timeout` : null,
-      r.failed ? `${r.failed} failed/error` : null,
+      r.timeouts ? `${r.timeouts} timed out` : null,
+      r.failed ? `${r.failed} failed` : null,
+    ].filter(Boolean).join(', ');
+    const missed = [
+      r.timeouts ? `${r.timeouts} timed out` : null,
+      r.failed ? `${r.failed} failed` : null,
     ].filter(Boolean).join(', ');
 
-    const ratio = (r.sgm != null && bestSgm > 0 && Number.isFinite(bestSgm))
-      ? (r.sgm + 10) / (bestSgm + 10)
-      : null;
     const isFastest = r.sgm != null && Math.abs(r.sgm - bestSgm) < 1e-6;
-    const barPct = r.sgm != null
-      ? Math.max(6, Math.min(100, (Math.log10(r.sgm + 10) / Math.log10(maxSgm + 10)) * 100))
-      : 0;
+    const ratio = r.sgm != null && Number.isFinite(bestSgm) ? (r.sgm + 10) / (bestSgm + 10) : null;
 
     return `
-      <tr>
-        <td class="rank-num ${idx === 0 ? 'rank-1' : ''}">#${idx + 1}</td>
-        <td>
+      <tr class="${idx === 0 ? 'lead' : ''}">
+        <td class="l-rank">${idx + 1}</td>
+        <td class="l-name">
           <a class="solver-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
-          <span class="muted"> ${escapeHtml(s.version)} · ${escapeHtml(s.lang)} · ${escapeHtml(s.license)}</span>
-          <span class="solver-note-line">${escapeHtml(s.algo_note || '')}</span>
+          <span class="lane-sub">${escapeHtml(s.version)}, ${escapeHtml(s.lang)}${s.wasm ? '' : ', native only'}</span>
         </td>
-        <td>${runtimeBadge}</td>
-        <td><div class="caps">${caps}</div></td>
-        <td class="num">
-          <div class="solved-cell" aria-label="${escapeHtml(breakdown)}">
-            <span><strong>${r.verified}</strong> / ${r.applicable}${r.failed ? ` <span class="pill pill-err">${r.failed} err</span>` : ''}</span>
-            <span class="stacked-bar" aria-hidden="true">
-              <span class="sb-ok" style="width:${pctOk.toFixed(1)}%"></span>
-              <span class="sb-to" style="width:${pctTo.toFixed(1)}%"></span>
-              <span class="sb-err" style="width:${pctErr.toFixed(1)}%"></span>
-            </span>
-          </div>
-        </td>
-        <td class="num">
-          <div class="sgm-cell">
-            <strong>${fmtMs(r.sgm)}</strong>
-            ${ratio != null ? `<span class="ratio-tag ${isFastest ? 'best' : ''}">${isFastest ? '1.00×' : fmtRatio(ratio)}</span>` : ''}
-            <span class="mini-bar ${isFastest ? 'best' : ''}" aria-hidden="true"><span style="width:${barPct.toFixed(1)}%"></span></span>
-          </div>
-        </td>
-        <td class="num">${r.wins}</td>
+        <td class="l-solved num" aria-label="${escapeHtml(breakdown)}"><strong>${r.verified}</strong>/${r.applicable}${missed ? `<span class="lane-sub">${missed}</span>` : ''}</td>
+        <td class="l-plot"><div class="lane" aria-hidden="true">${grid}${r.sgm != null ? `<i class="mean" style="left:${lanePos(r.sgm).toFixed(2)}%"></i>` : ''}${dots}</div></td>
+        <td class="l-sgm num"><strong>${fmtMs(r.sgm)}</strong><span class="lane-sub">${isFastest ? 'quickest' : ratio != null ? `${fmtRatio(ratio)} the best` : ''}</span></td>
+        <td class="l-wins num">${r.wins}</td>
       </tr>
     `;
   }).join('');
 }
+
+// Lanes share one log time axis. The right edge is the time limit.
+const LANE_TICKS = [[0.01, '0.01 ms'], [0.1, '0.1'], [1, '1 ms'], [10, '10'], [100, '100 ms'], [1000, '1 s'], [10000, '10 s']];
+
+function lanePos(ms) {
+  const min = Math.log10(0.01);
+  const max = Math.log10(benchData.timeout_secs * 1000);
+  const t = (Math.log10(Math.max(0.01, ms || 0)) - min) / (max - min);
+  return Math.max(0, Math.min(1, t)) * 100;
+}
+
+function renderHeadline(rows, problems, isOverview) {
+  const lead = rows[0];
+  if (!lead) {
+    els.lbTitle.textContent = 'No solvers match this filter';
+    els.lbSubtitle.textContent = 'Switch the runtime filter back to All.';
+    return;
+  }
+  const suite = benchData.suites.find((s) => s.id === activeSuite);
+  const names = { lp: 'linear programs', miplib: 'mixed-integer programs', qp: 'quadratic programs', edge: 'the edge cases' };
+  const pool = activeRuntime === 'wasm' ? ' among browser solvers' : activeRuntime === 'native' ? ' among native-only solvers' : '';
+  els.lbTitle.textContent = isOverview
+    ? `${lead.solver.name} verifies the most problems${pool}`
+    : `${lead.solver.name} leads on ${names[activeSuite] || splitSuiteName(suite).short}${pool}`;
+
+  const second = rows[1];
+  let text = `It solved ${lead.verified} of ${lead.applicable} problems correctly with a mean time of ${fmtMs(lead.sgm)}`;
+  if (second) {
+    text += second.verified === lead.verified
+      ? `, against ${fmtMs(second.sgm)} for ${second.solver.name}.`
+      : `. ${second.solver.name} is next with ${second.verified} of ${second.applicable}.`;
+  } else {
+    text += '.';
+  }
+  els.lbSubtitle.textContent = `${text} Ranked by verified solves, then by shifted geometric mean, with ${benchData.timeout_secs} s charged for a miss.`;
+}
+
+// Pointing at a dot names the problem and marks it in every lane
+function clearLaneFocus() {
+  els.laneTip.hidden = true;
+  els.lbBody.classList.remove('focusing');
+  els.lbBody.querySelectorAll('.dot.same').forEach((d) => d.classList.remove('same'));
+}
+els.lbBody.addEventListener('pointerover', (ev) => {
+  const dot = ev.target.closest?.('.dot');
+  clearLaneFocus();
+  if (!dot) return;
+  els.lbBody.classList.add('focusing');
+  els.lbBody.querySelectorAll('.dot').forEach((d) => d.classList.toggle('same', d.dataset.pid === dot.dataset.pid));
+  els.laneTip.textContent = dot.dataset.tip;
+  els.laneTip.hidden = false;
+  const box = dot.getBoundingClientRect();
+  const half = els.laneTip.offsetWidth / 2;
+  const x = Math.max(half + 8, Math.min(document.documentElement.clientWidth - half - 8, box.left + box.width / 2));
+  els.laneTip.style.left = `${x}px`;
+  els.laneTip.style.top = `${box.top - 8}px`;
+});
+els.lbBody.addEventListener('pointerleave', clearLaneFocus);
+window.addEventListener('scroll', clearLaneFocus, { passive: true });
+els.lbBody.addEventListener('click', (ev) => {
+  const dot = ev.target.closest?.('.dot');
+  if (!dot || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+  ev.preventDefault();
+  clearLaneFocus();
+  navigate(dot.getAttribute('href'));
+});
 
 function solverSortValue(r, timeoutMs) {
   if (!r || r.status === 'unsupported') return timeoutMs * 4;
@@ -609,8 +664,8 @@ function renderMatrix() {
     <tr>
       ${sortTh('name', 'Problem', false)}
       <th>Type</th>
-      ${sortTh('size', 'Size', true)}
-      ${solvers.map((s) => sortTh(s.id, `${escapeHtml(s.name)}${s.wasm ? ' ⚡' : ''}`, true)).join('')}
+      ${sortTh('size', 'Vars × rows', true)}
+      ${solvers.map((s) => sortTh(s.id, `${escapeHtml(s.name)}`, true)).join('')}
     </tr>
   `;
 
@@ -639,11 +694,11 @@ function renderMatrix() {
       if (r.status === 'timeout') return `<td class="num cell-timeout">&gt;${benchData.timeout_secs}s</td>`;
       if (r.status === 'error') {
         const msg = r.error ? escapeHtml(r.error) : 'solve error';
-        return `<td class="num cell-err" aria-label="${msg}">solve err</td>`;
+        return `<td class="num cell-err" aria-label="${msg}">error</td>`;
       }
       if (!r.correct) {
         const exp = p.expected_status || 'optimal';
-        const reason = r.status !== exp ? `got ${r.status}` : 'resid/obj ✗';
+        const reason = r.status !== exp ? `got ${r.status}` : 'wrong result';
         return `<td class="num cell-err" aria-label="Failed verification (${escapeHtml(reason)})">${escapeHtml(reason)}</td>`;
       }
       const ratio = (r.time_ms + 0.5) / (bestT + 0.5);
@@ -657,14 +712,14 @@ function renderMatrix() {
     }).join('');
 
     const expTag = p.expected_status && p.expected_status !== 'optimal'
-      ? ` <span class="pill pill-warn">${escapeHtml(p.expected_status)}</span>`
+      ? ` <span class="tag">${escapeHtml(p.expected_status)}</span>`
       : '';
 
     return `
       <tr class="clickable" tabindex="0" data-pid="${escapeHtml(p.id)}">
         <td><strong>${escapeHtml(p.name)}</strong>${expTag}</td>
-        <td><span class="cap-tag cap-tag-kind">${escapeHtml(p.kind)}</span></td>
-        <td class="num muted">${p.vars.toLocaleString()}v × ${p.constrs.toLocaleString()}r</td>
+        <td>${escapeHtml(p.kind)}</td>
+        <td class="num muted">${p.vars.toLocaleString()} × ${p.constrs.toLocaleString()}</td>
         ${cells}
       </tr>
     `;
@@ -692,14 +747,16 @@ function renderMethodology() {
       <td class="mono">${escapeHtml(s.version)}</td>
       <td>${escapeHtml(s.lang)}</td>
       <td>${escapeHtml(s.license)}</td>
-      <td>${s.wasm ? '<span class="pill pill-wasm">WASM + Native</span>' : '<span class="pill">Native</span>'}</td>
+      <td>${s.wasm ? 'Browser and native' : 'Native only'}</td>
+      <td>${s.supports.map(escapeHtml).join(', ')}</td>
       <td style="white-space:normal">${escapeHtml(s.algo_note || '')}</td>
     </tr>
   `).join('');
 
   els.methodologyContent.innerHTML = `
     <div class="method-card">
-      <h3>Authorship Disclosure</h3>
+      <h2>Who built this</h2>
+      <div class="method-body">
       <p>
         <strong>solver-arena</strong> is created and maintained by the author of
         <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>.
@@ -707,10 +764,12 @@ function renderMethodology() {
         <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">github.com/cgaray/solver-arena</a>.
         No synthetic author-crafted MIPs are used on the leaderboard; every LP, MIP, and QP instance comes from public Netlib, Kennington, MIPLIB 2017, or Maros–Mészáros libraries, plus explicit status/numerics edge cases.
       </p>
+      </div>
     </div>
 
     <div class="method-card">
-      <h3>Standardized Native Execution</h3>
+      <h2>How native runs work</h2>
+      <div class="method-body">
       <ul>
         <li><strong>Host:</strong> <code>${escapeHtml(d.hardware)}</code></li>
         <li><strong>Toolchain:</strong> <code>${escapeHtml(d.compiler || 'rustc release')}</code></li>
@@ -719,46 +778,55 @@ function renderMethodology() {
         <li><strong>Time Limit:</strong> <code>${d.timeout_secs}s</code> per solve (soft solver limit + hard process watchdog)</li>
         <li><strong>Timing:</strong> ${escapeHtml(d.timing_method || 'Solve-only wall-clock timing')}</li>
       </ul>
+      </div>
     </div>
 
     <div class="method-card">
-      <h3>Verification &amp; Scoring</h3>
+      <h2>Verification and scoring</h2>
+      <div class="method-body">
       <ul>
         <li><strong>Unscaled feasibility:</strong> Every returned primal vector <code>x</code> is checked against the original unscaled model for row, variable bound, and integrality violations (<code>max viol ≤ ${d.feas_tol || '1e-5'}</code>).</li>
         <li><strong>Objective agreement:</strong> Computed unscaled objective must match official MIPLIB 2017 (<code>miplib2017-v31.solu</code>) / analytical references (or median verified consensus) within <code>${d.obj_rel_tol || '1e-4'}</code> relative error.</li>
         <li><strong>Status accuracy:</strong> Infeasible and unbounded edge cases require exact status agreement.</li>
         <li><strong>Shifted Geometric Mean (SGM):</strong> <code>exp(mean(ln(t_i + 10 ms))) - 10 ms</code>, penalizing timeouts and failed checks at <code>${d.timeout_secs}s</code>.</li>
       </ul>
+      </div>
     </div>
 
     <div class="method-card">
-      <h3>Known Caveats &amp; Browser WASM Notes</h3>
+      <h2>Known caveats</h2>
+      <div class="method-body">
       <ul>
         <li><strong>QP algorithms:</strong> HiGHS defaults to an active-set QP solver (<code>qpm</code>), whereas Clarabel and feasible use interior-point methods (IPM).</li>
         <li><strong>HiGHS WASM (<code>highs-js</code>):</strong> Native HiGHS 1.16.0 supports QPs, but the Emscripten <code>highs-js</code> LP parser does not support CPLEX quadratic <code>[ ... ] / 2</code> blocks and is disabled on QPs in the browser arena.</li>
         <li><strong>Browser serialization:</strong> Rust WASM solvers (<code>feasible</code>, <code>microlp</code>, <code>clarabel</code>) parse in Rust, while <code>highs-js</code> parses exported CPLEX LP text and <code>glpk.js</code> consumes JSON. Use <strong>Sequential mode</strong> (default) for contention-free browser timings.</li>
         <li><strong>Verifier note:</strong> Unscaled residual checks run inside the shared Rust WASM module (<code>wasm/src/lib.rs</code>) via sparse <code>A·x</code> evaluation without invoking solver routines.</li>
       </ul>
+      </div>
     </div>
 
-    <div class="method-card full">
-      <h3>Solvers, Versions &amp; Configurations</h3>
+    <div class="method-card wide">
+      <h2>Solvers and versions</h2>
+      <div class="method-body">
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Solver</th><th>Version</th><th>Language</th><th>License</th><th>Runtime</th><th>Algorithm &amp; Binding Notes</th></tr>
+            <tr><th>Solver</th><th>Version</th><th>Language</th><th>License</th><th>Runs in</th><th>Supports</th><th>Algorithm and binding</th></tr>
           </thead>
           <tbody>${solverRows}</tbody>
         </table>
       </div>
+      </div>
     </div>
 
     <div class="method-card full">
-      <h3>Reproduce Locally</h3>
+      <h2>Reproduce it</h2>
+      <div class="method-body">
       <pre>git clone https://github.com/cgaray/solver-arena
 cd solver-arena
 # Requires system libhighs, libglpk, libCbc (e.g. brew install highs glpk cbc)
 BENCH_DATA_DIR=/path/to/bench/data LIBRARY_PATH=/opt/homebrew/lib cargo run --release --manifest-path bench/Cargo.toml</pre>
+      </div>
     </div>
   `;
 }
@@ -771,7 +839,7 @@ function renderProblemSelect() {
     const items = benchData.problems.filter((p) => p.suite === suite.id);
     if (!items.length) return '';
     const opts = items.map((p) =>
-      `<option value="${escapeHtml(p.id)}">[${escapeHtml(p.kind)}] ${escapeHtml(p.name)} (${p.vars.toLocaleString()}v × ${p.constrs.toLocaleString()}r)</option>`
+      `<option value="${escapeHtml(p.id)}">[${escapeHtml(p.kind)}] ${escapeHtml(p.name)} (${p.vars.toLocaleString()} × ${p.constrs.toLocaleString()})</option>`
     ).join('');
     return `<optgroup label="${escapeHtml(suite.name)}">${opts}</optgroup>`;
   }).join('');
@@ -825,31 +893,27 @@ async function openProblem(id) {
   els.explorerBar.hidden = false;
   els.nativeCard.hidden = false;
   els.explorerGrid.classList.remove('custom-layout');
-  els.liveTimeTh.textContent = 'Browser (vs Native)';
-
-  els.problemBadges.innerHTML = `
-    <span class="pill pill-kind">${escapeHtml(p.kind)}</span>
-    <span class="pill">${escapeHtml(p.sense)}</span>
-    ${p.expected_status && p.expected_status !== 'optimal' ? `<span class="pill pill-warn">expected: ${escapeHtml(p.expected_status)}</span>` : ''}
-    ${p.integers > 0 ? `<span class="pill">${p.integers.toLocaleString()} int</span>` : ''}
-    ${p.quad_nonzeros > 0 ? `<span class="pill">${p.quad_nonzeros.toLocaleString()} qnnz</span>` : ''}
-  `;
+  els.liveTimeTh.textContent = 'Browser time';
 
   const refLabel = p.expected_status && p.expected_status !== 'optimal'
     ? escapeHtml(p.expected_status)
     : `${fmtObj(p.reference_obj)}${p.official_ref ? ' (official)' : ''}`;
 
+  const stat = (value, label) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   els.problemDescCard.innerHTML = `
     <div>
-      <h3>${escapeHtml(p.name)}</h3>
-      <p>${escapeHtml(p.description)}</p>
+      <h1>${escapeHtml(p.name)}</h1>
+      <p class="lede">${escapeHtml(p.description)}</p>
     </div>
-    <div class="stat-strip">
-      <div class="stat-item">Vars <strong>${p.vars.toLocaleString()}</strong></div>
-      <div class="stat-item">Constrs <strong>${p.constrs.toLocaleString()}</strong></div>
-      <div class="stat-item">Nonzeros <strong>${p.nonzeros.toLocaleString()}</strong></div>
-      <div class="stat-item">Reference <strong>${refLabel}</strong></div>
-    </div>
+    <dl class="stat-strip">
+      ${stat(`${escapeHtml(p.kind)}, ${escapeHtml(p.sense)}`, 'Type')}
+      ${stat(p.vars.toLocaleString(), 'Variables')}
+      ${p.integers > 0 ? stat(p.integers.toLocaleString(), 'Integer') : ''}
+      ${stat(p.constrs.toLocaleString(), 'Constraints')}
+      ${stat(p.nonzeros.toLocaleString(), 'Nonzeros')}
+      ${p.quad_nonzeros > 0 ? stat(p.quad_nonzeros.toLocaleString(), 'Quadratic nonzeros') : ''}
+      ${stat(refLabel, 'Expected answer')}
+    </dl>
   `;
 
   renderNativeComparison(p);
@@ -895,12 +959,12 @@ function openCustomMode(overrideText) {
   els.explorerBar.hidden = true;
   els.nativeCard.hidden = true;
   els.explorerGrid.classList.add('custom-layout');
-  els.liveTimeTh.textContent = 'Browser Time';
+  els.liveTimeTh.textContent = 'Browser time';
 
   els.problemDescCard.innerHTML = `
     <div>
-      <h3>Custom Model Arena</h3>
-      <p>Edit or drag-and-drop any CPLEX LP or MPS file (<code>.lp</code>, <code>.mps</code>, <code>.gz</code>) on the left and run up to 5 WebAssembly solvers live on the right.</p>
+      <h1>Bring your own model</h1>
+      <p class="lede">Type a model or drop in an .lp, .mps or .gz file, then run up to five solvers on it. Nothing leaves your browser.</p>
     </div>
   `;
 
@@ -933,12 +997,7 @@ function renderNativeComparison(p) {
     if (!r || r.status === 'unsupported') {
       return `<tr>
         <td>${escapeHtml(s.name)}</td>
-        <td class="cell-na">unsupported</td>
-        <td class="num cell-na">—</td>
-        <td class="cell-na">—</td>
-        <td class="num cell-na">—</td>
-        <td class="num cell-na">—</td>
-        <td class="cell-na">—</td>
+        <td class="cell-na" colspan="5">Does not support ${escapeHtml(p.kind)}</td>
       </tr>`;
     }
 
@@ -951,9 +1010,9 @@ function renderNativeComparison(p) {
     else if (!ok) barCls = 'err';
 
     let checkBadge;
-    if (r.status === 'timeout') checkBadge = '<span class="pill pill-warn">timeout</span>';
-    else if (ok) checkBadge = '<span class="pill pill-ok">✓ pass</span>';
-    else checkBadge = `<span class="pill pill-err">${r.status === 'error' ? 'solve err' : '✗ fail'}</span>`;
+    if (r.status === 'timeout') checkBadge = '<span class="res res-warn">Timed out</span>';
+    else if (ok) checkBadge = `<span class="res res-ok">✓ ${escapeHtml(r.status)}</span>`;
+    else checkBadge = `<span class="res res-err">✗ ${r.status === 'error' ? 'error' : `${escapeHtml(r.status)}, wrong`}</span>`;
 
     const maxV = maxViolationOf(r);
     const ratio = ok && bestT >= 0 ? (r.time_ms + 0.05) / (bestT + 0.05) : null;
@@ -965,17 +1024,16 @@ function renderNativeComparison(p) {
 
     return `
       <tr>
-        <td><strong>${escapeHtml(s.name)}</strong> ${s.wasm ? '<span class="pill pill-wasm">WASM</span>' : '<span class="pill">Native</span>'}</td>
-        <td class="mono">${escapeHtml(r.status)}</td>
+        <td><strong>${escapeHtml(s.name)}</strong></td>
         <td class="num">${timeDisplay}</td>
         <td>
           <div class="inline-bar-wrap">
             <div class="inline-bar-track" aria-hidden="true"><div class="inline-bar-fill ${barCls}" style="width:${pct.toFixed(1)}%"></div></div>
           </div>
         </td>
+        <td>${checkBadge}</td>
         <td class="num">${fmtObj(r.objective)}</td>
         <td class="num">${fmtViol(maxV)}</td>
-        <td>${checkBadge}</td>
       </tr>
     `;
   }).join('');
@@ -992,7 +1050,7 @@ function renderWasmCheckboxes(kind) {
     return `
       <label class="solver-check ${supported ? '' : 'disabled'}" title="${escapeHtml(title)}">
         <input type="checkbox" value="${s.id}" ${supported ? 'checked' : 'disabled'} />
-        ${escapeHtml(s.label)}
+        <span>${escapeHtml(s.label)}</span>
       </label>
     `;
   }).join('');
@@ -1004,7 +1062,7 @@ function resetLiveTable() {
   inspectedResult = null;
   inspectorShowAll = false;
   els.inspectorBox.hidden = true;
-  els.liveBody.innerHTML = '<tr><td colspan="7" class="empty-cell">Click <strong>Run Selected in Browser</strong> to run WASM solvers directly on your CPU.</td></tr>';
+  els.liveBody.innerHTML = '<tr><td colspan="6" class="empty-cell">Results appear here. Each solver runs on your own CPU.</td></tr>';
 }
 
 function startElapsedTimer() {
@@ -1080,34 +1138,31 @@ function renderLiveTable() {
     const r = liveResults.get(s.id);
     if (!r) continue;
     if (r.queued) {
-      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="6" class="muted">Queued (sequential)…</td></tr>`);
+      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="5" class="muted">Waiting its turn</td></tr>`);
       continue;
     }
     if (r.running) {
       const secs = ((now - (r.startedAt || now)) / 1000).toFixed(1);
-      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="6" class="muted">Running in Web Worker… <span class="mono">${secs}s</span></td></tr>`);
+      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="5" class="running">Running, ${secs} s</td></tr>`);
       continue;
     }
     if (!r.ok) {
-      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td><span class="pill pill-err">error</span></td><td colspan="5" class="muted" style="white-space:normal">${escapeHtml(r.error || 'failed')}</td></tr>`);
+      rows.push(`<tr><td><strong>${escapeHtml(s.label)}</strong></td><td colspan="5" class="res-err" style="white-space:normal">✗ ${escapeHtml(r.error || 'failed')}</td></tr>`);
       continue;
     }
     const v = r.verification;
     const maxV = v ? Math.max(v.max_row_viol ?? 0, v.max_bound_viol ?? 0, v.max_int_viol ?? 0) : null;
     const verified = isLiveVerified(r);
 
-    let verBadge = '<span class="muted">—</span>';
-    const checkRef = Boolean(currentProblem && !modelModified);
-    if (checkRef && (currentProblem.expected_status === 'infeasible' || currentProblem.expected_status === 'unbounded')) {
+    // Unreferenced infeasible/unbounded results have nothing to check against
+    const st = escapeHtml(r.status);
+    const hasReference = Boolean(currentProblem && !modelModified);
+    const expectsStatus = hasReference && ['infeasible', 'unbounded'].includes(currentProblem.expected_status);
+    let verBadge = `<span class="res">${st}</span>`;
+    if (expectsStatus || v) {
       verBadge = verified
-        ? '<span class="pill pill-ok">✓ status</span>'
-        : '<span class="pill pill-err">✗ status</span>';
-    } else if (v) {
-      verBadge = verified
-        ? '<span class="pill pill-ok">✓ pass</span>'
-        : '<span class="pill pill-err">✗ fail</span>';
-    } else if (r.status === 'infeasible' || r.status === 'unbounded') {
-      verBadge = `<span class="pill">${escapeHtml(r.status)}</span>`;
+        ? `<span class="res res-ok">✓ ${st}</span>`
+        : `<span class="res res-err">✗ ${st}, check failed</span>`;
     }
 
     // Native vs Browser timing comparison when on an unmodified benchmark problem
@@ -1116,7 +1171,7 @@ function renderLiveTable() {
       const nr = currentProblem.results[s.id];
       if (nr && isResultVerified(nr) && nr.time_ms > 0) {
         const ratio = r.elapsed_ms / Math.max(nr.time_ms, 0.01);
-        nativeSub = `<span class="native-sub">native ${fmtMs(nr.time_ms)} (${fmtRatio(ratio)})</span>`;
+        nativeSub = `<span class="native-sub">native ${fmtMs(nr.time_ms)}, ${fmtRatio(ratio)}</span>`;
       }
     }
 
@@ -1124,11 +1179,10 @@ function renderLiveTable() {
     rows.push(`
       <tr>
         <td><strong>${escapeHtml(s.label)}</strong></td>
-        <td class="mono">${escapeHtml(r.status)}</td>
         <td class="num ${isBest ? 'cell-best' : ''}">${fmtMs(r.elapsed_ms)}${nativeSub}</td>
+        <td>${verBadge}</td>
         <td class="num">${fmtObj(r.objective)}</td>
         <td class="num">${fmtViol(maxV)}</td>
-        <td>${verBadge}</td>
         <td class="num">${r.variables ? `<button class="btn btn-ghost btn-sm" data-inspect="${s.id}">Inspect</button>` : ''}</td>
       </tr>
     `);
@@ -1352,7 +1406,7 @@ async function runRace() {
   if (!parsedMsg.result.ok) {
     stopAllWorkers();
     els.wasmStatusPill.textContent = 'parse error';
-    els.liveBody.innerHTML = `<tr><td colspan="7" class="cell-err">${escapeHtml(parsedMsg.result.error)}</td></tr>`;
+    els.liveBody.innerHTML = `<tr><td colspan="6" class="cell-err">${escapeHtml(parsedMsg.result.error)}</td></tr>`;
     return;
   }
   const parsed = parsedMsg.result;

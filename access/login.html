@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in to {{ app_name }}</title>
+  <style>
+    @font-face {
+      font-family: "Archivo";
+      src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/files/archivo-latin-wdth-normal.woff2") format("woff2");
+      font-weight: 100 900;
+      font-stretch: 62% 125%;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); background: #ffffff; color: #0f1730; font: 16px/1.5 "Archivo", "Helvetica Neue", Arial, sans-serif; }
+    h1, p { margin: 0; }
+    .track { display: flex; flex-direction: column; background: #1747d1; color: #ffffff; padding: 48px 0 0 56px; overflow: hidden; }
+    .name { font-size: clamp(38px, 5.4vw, 76px); font-weight: 800; font-stretch: 116%; line-height: 1; letter-spacing: -0.03em; }
+    .about { margin: 18px 40px 48px 0; max-width: 34ch; font-size: 19px; line-height: 1.4; color: #d5e0ff; }
+    .lanes { flex: 1; display: flex; flex-direction: column; min-height: 320px; }
+    .lane { flex: 1; position: relative; border-top: 2px solid rgba(255, 255, 255, 0.34); }
+    .lane i { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #8fb0ff; }
+    .lane i.win { width: 32px; height: 32px; margin: -16px 0 0 -16px; background: #ffd02e; }
+    main { align-self: center; width: 100%; max-width: 480px; margin: 0 auto; padding: 48px 40px; }
+    main h1 { font-size: 32px; font-weight: 800; font-stretch: 112%; line-height: 1.1; letter-spacing: -0.02em; }
+    .hint { margin: 12px 0 28px; color: #56607a; }
+    .message { margin: 0 0 24px; padding: 12px 16px; border-radius: 6px; background: #fff1dc; color: #7a4200; font-weight: 600; }
+    @media (max-width: 860px) {
+      body { display: block; }
+      .track { padding: 28px 0 0 20px; }
+      .name { font-size: 38px; }
+      .about { margin: 10px 20px 24px 0; font-size: 17px; }
+      .lanes { min-height: 132px; }
+      .lane:nth-child(n + 4) { display: none; }
+      main { padding: 32px 20px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="track">
+    <p class="name">solver-arena</p>
+    <p class="about">Open-source optimization solvers, raced on the same problems and checked for the right answer.</p>
+    <div class="lanes" aria-hidden="true">
+      <div class="lane"><i style="left:12%"></i><i class="win" style="left:38%"></i><i style="left:61%"></i></div>
+      <div class="lane"><i style="left:22%"></i><i style="left:47%"></i><i style="left:74%"></i></div>
+      <div class="lane"><i class="win" style="left:9%"></i><i style="left:55%"></i><i style="left:83%"></i></div>
+      <div class="lane"><i style="left:29%"></i><i style="left:66%"></i><i class="win" style="left:78%"></i></div>
+      <div class="lane"><i style="left:17%"></i><i style="left:42%"></i><i style="left:91%"></i></div>
+      <div class="lane"><i style="left:34%"></i><i style="left:58%"></i><i style="left:70%"></i></div>
+    </div>
+  </div>
+  <main>
+    <h1>Log in</h1>
+    <p class="hint">Use the email address you were invited with.{% if has_onetimepin %} We can send a login code to it.{% endif %}</p>
+    {% if message.text %}<p class="message" role="status">{{ message.text }}</p>{% endif %}
+    <cf-access-authbox></cf-access-authbox>
+  </main>
+</body>
+</html>

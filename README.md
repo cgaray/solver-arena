@@ -23,6 +23,10 @@ Interactive WebAssembly arena and reproducible single-threaded benchmark leaderb
 - **1e-5 Unscaled Verification & Status Checks**: Every returned primal solution is verified against the original unscaled model (`max viol <= 1e-5`, relative objective error `<= 1e-4` vs official `miplib2017-v31.solu` / analytical / consensus reference), and infeasible/unbounded edge cases verify exact status reporting.
 - **100% Browser-Ready Live WASM Arena**: All 38 problems (`.lp` and `.mps.gz`) load in the browser with **Sequential (accurate)** and **Parallel (race)** modes across 5 WASM solvers.
 
+## Login Screen
+
+Cloudflare Access serves the login screen, so it is not part of the deployed site. The matching template and the steps to apply it are in [`access/`](access/README.md).
+
 ## Local Preview
 
 ```sh
