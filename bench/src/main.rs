@@ -2,11 +2,13 @@
 //!
 //! Runs 8 open-source solvers (`feasible`, `highs`, `scip`, `cbc`, `glpk`,
 //! `clarabel`, `microlp`, `lpsolve`) 100% in-process with standardized
-//! single-threaded settings (`threads = 1`, `mip_rel_gap = 1e-4`, `timeout = 60s`)
-//! and strict solve-only timing (excluding model construction and file I/O).
+//! single-threaded settings (`threads = 1`, `timeout = 30s`, and `mip_rel_gap = 1e-4`
+//! for all but `microlp` and `lpsolve`, which keep their defaults). Timing excludes
+//! model construction and file I/O, except that CBC's includes copying the model in
+//! and Clarabel's includes solver setup.
 //!
 //! Grades every solution with an independent unscaled residual verifier
-//! (`1e-6` feasibility, `1e-4` relative objective vs official MIPLIB/consensus
+//! (`1e-5` feasibility, `1e-4` relative objective vs official MIPLIB/consensus
 //! reference, exact status agreement for infeasible/unbounded edge cases), and
 //! exports `site/data/benchmarks.json` plus browser-ready `.lp` / `.mps.gz`
 //! model files for 100% of problems.

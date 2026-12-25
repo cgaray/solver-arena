@@ -61,9 +61,6 @@
 
           <h1 id="lb-title">Solver rankings</h1>
           <p id="lb-subtitle" class="lede"></p>
-          <p id="subset-notice" class="subset-notice" hidden>
-            These solvers were not all run on the same problems, because some do not support MIP or QP.
-          </p>
 
           <table id="leaderboard-table" class="lanes">
             <thead>
@@ -77,6 +74,10 @@
               </tr>
             </thead>
             <tbody id="leaderboard-body"></tbody>
+          </table>
+          <table id="tally-table" class="lanes tally" hidden>
+            <thead id="tally-head"></thead>
+            <tbody id="tally-body"></tbody>
           </table>
           <div id="lane-key" class="lane-key" aria-hidden="true">
             <span><i class="dot"></i>Problem</span>
@@ -100,7 +101,7 @@
             <tbody id="matrix-body"></tbody>
           </table>
         </div>
-        <p class="matrix-key muted"><span class="swatch cell-best">Fastest</span><span class="swatch cell-h2">Within 1.5×</span><span class="swatch cell-h3">Within 3×</span><span class="swatch cell-h4">Slower</span><span id="matrix-status-key">inf: infeasible, unb: unbounded</span></p>
+        <p class="matrix-key muted"><span id="matrix-speed-key"><span class="swatch cell-best">Fastest</span><span class="swatch cell-h2">Within 1.5×</span><span class="swatch cell-h3">Within 3×</span><span class="swatch cell-h4">Slower</span></span><span id="matrix-status-key">Edge cases are pass or fail</span></p>
       </div>
     </section>
 
