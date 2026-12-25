@@ -208,8 +208,6 @@ h2 { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .filter-pill:hover { color: #fff; }
 .filter-pill.active { background: #fff; color: #0f1730; }
 
-.subset-notice { margin-top: 2px; max-width: 84ch; font-size: 16px; color: var(--on-track-2); }
-
 /* ---------- Lanes ---------- */
 
 .lanes { margin-top: 30px; }
@@ -227,6 +225,9 @@ h2 { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .lanes td strong { font-weight: 600; }
 .lanes .solver-link { color: inherit; font-size: 17px; font-weight: 600; font-stretch: 100%; }
 .lanes .solver-link:hover { color: var(--gold); }
+.tally { max-width: 780px; }
+.tally td { font-size: 16px; }
+.tally .t-missed { padding-left: 32px; text-align: left; }
 .lane-sub { display: block; font-size: 13px; line-height: 1.25; font-weight: 400; color: var(--on-track-2); }
 
 .lanes .l-plot { padding-inline: 40px 18px; }
@@ -506,6 +507,13 @@ code { overflow-wrap: anywhere; }
   .lanes thead tr { display: block; }
   .lanes thead th:not(.l-plot), .lanes .l-wins { display: none; }
   .lanes .l-rank, .lanes .l-name, .lanes .l-solved, .lanes .l-sgm { width: auto; }
+  .lanes.tally { display: table; }
+  .lanes.tally thead { display: table-header-group; }
+  .lanes.tally tbody { display: table-row-group; }
+  .lanes.tally tr, .lanes.tally thead tr { display: table-row; }
+  .lanes.tally th, .lanes.tally td, .lanes.tally thead th:not(.l-plot) { display: table-cell; padding: 10px 4px; }
+  .lanes.tally tbody tr td { border-top: 1.5px solid var(--lane-line); }
+  .lanes.tally .t-missed { padding-left: 14px; }
   .lanes .l-plot { order: 1; grid-column: 1 / -1; padding-inline: 24px 10px; }
   .lanes thead .l-plot { display: block; padding-bottom: 6px; }
   .lane { min-height: 36px; }

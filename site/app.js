@@ -62,7 +62,12 @@ const els = {
   runtimePills: document.querySelectorAll('[data-runtime]'),
   rtWasm: document.getElementById('rt-wasm'),
   rtNative: document.getElementById('rt-native'),
-  subsetNotice: document.getElementById('subset-notice'),
+  lbTable: document.getElementById('leaderboard-table'),
+  laneKey: document.getElementById('lane-key'),
+  tallyTable: document.getElementById('tally-table'),
+  tallyHead: document.getElementById('tally-head'),
+  tallyBody: document.getElementById('tally-body'),
+  matrixSpeedKey: document.getElementById('matrix-speed-key'),
   lbTitle: document.getElementById('lb-title'),
   lbSubtitle: document.getElementById('lb-subtitle'),
   lbBody: document.getElementById('leaderboard-body'),
@@ -475,27 +480,15 @@ function filteredSolvers(problems = filteredProblems()) {
   });
 }
 
-function renderLeaderboard() {
-  const problems = filteredProblems();
-  const solvers = filteredSolvers(problems);
+// Every solver that shares the lowest verified time on a problem
+function fastestSolvers(p, solvers) {
+  const ok = solvers.filter((s) => isResultVerified(p.results[s.id]));
+  const best = Math.min(...ok.map((s) => p.results[s.id].time_ms));
+  return new Set(ok.filter((s) => p.results[s.id].time_ms === best).map((s) => s.id));
+}
+
+function rankSolvers(problems, solvers, winners = new Map()) {
   const timeoutMs = benchData.timeout_secs * 1000;
-  const isOverview = activeSuite === 'all';
-
-  els.subsetNotice.hidden = !isOverview;
-  const winners = new Map();
-  for (const p of problems) {
-    let bestId = null;
-    let bestT = Infinity;
-    for (const s of solvers) {
-      const r = p.results[s.id];
-      if (isResultVerified(r) && r.time_ms < bestT) {
-        bestT = r.time_ms;
-        bestId = s.id;
-      }
-    }
-    if (bestId) winners.set(p.id, bestId);
-  }
-
   const rows = solvers.map((s) => {
     let applicable = 0;
     let verified = 0;
@@ -511,7 +504,7 @@ function renderLeaderboard() {
       if (isResultVerified(r)) {
         verified++;
         times.push(r.time_ms);
-        if (winners.get(p.id) === s.id) wins++;
+        if (winners.get(p.id)?.has(s.id)) wins++;
       } else {
         times.push(timeoutMs);
         if (r.status === 'timeout') timeouts++;
@@ -526,10 +519,65 @@ function renderLeaderboard() {
     if (b.verified !== a.verified) return b.verified - a.verified;
     return (a.sgm ?? Infinity) - (b.sgm ?? Infinity);
   });
+  return rows;
+}
+
+function countVerified(problems, solver) {
+  const tried = problems.filter((p) => p.results[solver.id] && p.results[solver.id].status !== 'unsupported');
+  return { tried, missed: tried.filter((p) => !isResultVerified(p.results[solver.id])) };
+}
+
+// All problems and edge cases are counted, not ranked. Solvers are listed by name.
+function renderTally(problems, solvers) {
+  const sorted = [...solvers].sort((a, b) => a.name.localeCompare(b.name));
+  const nameCell = (s) => `
+    <td class="l-name">
+      <a class="solver-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
+      <span class="lane-sub">${escapeHtml(s.version)}, ${escapeHtml(s.lang)}${s.wasm ? '' : ', native only'}</span>
+    </td>`;
+
+  if (activeSuite === 'edge') {
+    els.lbTitle.textContent = 'Edge cases';
+    els.lbSubtitle.textContent = 'Each solver passes or fails. They are not ranked, because almost every case takes only a few milliseconds or less.';
+    els.tallyHead.innerHTML = '<tr><th class="l-name">Solver</th><th class="num">Passed</th><th class="t-missed">Failed</th></tr>';
+    els.tallyBody.innerHTML = sorted.map((s) => {
+      const { tried, missed } = countVerified(problems, s);
+      return `<tr>${nameCell(s)}<td class="num"><strong>${tried.length - missed.length}</strong>/${tried.length}</td><td class="t-missed">${missed.map((p) => escapeHtml(p.name)).join(', ')}</td></tr>`;
+    }).join('');
+    return;
+  }
+
+  const suites = benchData.suites.filter((s) => s.id !== 'all');
+  els.lbTitle.textContent = 'Verified results by problem type';
+  els.lbSubtitle.textContent = 'There is no overall ranking, because some solvers do not support MIP or QP. A dash means the solver was not run on that type.';
+  els.tallyHead.innerHTML = `<tr><th class="l-name">Solver</th>${suites.map((s) => `<th class="num">${escapeHtml(splitSuiteName(s).short)}</th>`).join('')}</tr>`;
+  els.tallyBody.innerHTML = sorted.map((s) => `<tr>${nameCell(s)}${suites.map((suite) => {
+    const { tried, missed } = countVerified(problems.filter((p) => p.suite === suite.id), s);
+    return `<td class="num">${tried.length ? `<strong>${tried.length - missed.length}</strong>/${tried.length}` : '—'}</td>`;
+  }).join('')}</tr>`).join('');
+}
+
+function renderLeaderboard() {
+  const problems = filteredProblems();
+  const solvers = filteredSolvers(problems);
+  const timeoutMs = benchData.timeout_secs * 1000;
+  const ranked = activeSuite !== 'all' && activeSuite !== 'edge';
+
+  els.lbTable.hidden = !ranked;
+  els.laneKey.hidden = !ranked;
+  els.tallyTable.hidden = ranked;
+  if (!ranked) {
+    els.lbBody.innerHTML = '';
+    renderTally(problems, solvers);
+    return;
+  }
+
+  const winners = new Map(problems.map((p) => [p.id, fastestSolvers(p, solvers)]));
+  const rows = rankSolvers(problems, solvers, winners);
 
   const bestSgm = rows.reduce((m, r) => (r.sgm != null && r.sgm < m ? r.sgm : m), Infinity);
 
-  renderHeadline(rows, isOverview);
+  renderHeadline(rows, problems, solvers);
   els.keyOut.hidden = !rows.some((r) => r.timeouts);
   els.keyFail.hidden = !rows.some((r) => r.failed);
   els.laneAxis.innerHTML = LANE_TICKS
@@ -545,7 +593,7 @@ function renderLeaderboard() {
       if (!res || res.status === 'unsupported') return '';
       const ok = isResultVerified(res);
       const timedOut = res.status === 'timeout';
-      const cls = ok ? (winners.get(p.id) === s.id ? 'dot-best' : '') : timedOut ? 'dot-out' : 'dot-fail';
+      const cls = ok ? (winners.get(p.id)?.has(s.id) ? 'dot-best' : '') : timedOut ? 'dot-out' : 'dot-fail';
       const label = ok ? fmtMs(res.time_ms) : timedOut ? `over ${benchData.timeout_secs} s` : 'error or wrong result';
       return `<a class="dot ${cls}" href="#/p/${encodeURIComponent(p.id)}" tabindex="-1" data-pid="${escapeHtml(p.id)}" data-tip="${escapeHtml(`${p.name}: ${label}`)}" style="left:${lanePos(ok ? res.time_ms : timeoutMs).toFixed(2)}%"></a>`;
     }).join('');
@@ -589,7 +637,15 @@ function lanePos(ms) {
   return Math.max(0, Math.min(1, t)) * 100;
 }
 
-function renderHeadline(rows, isOverview) {
+// Problems whose removal would put a different solver first
+function decidingProblems(problems, solvers, leadId) {
+  if (problems.length < 2) return [];
+  return problems
+    .map((p) => ({ problem: p, leader: rankSolvers(problems.filter((q) => q !== p), solvers)[0].solver }))
+    .filter((d) => d.leader.id !== leadId);
+}
+
+function renderHeadline(rows, problems, solvers) {
   const lead = rows[0];
   if (!lead) {
     els.lbTitle.textContent = 'No solvers to show';
@@ -597,15 +653,19 @@ function renderHeadline(rows, isOverview) {
     return;
   }
   const suite = benchData.suites.find((s) => s.id === activeSuite);
-  const names = { lp: 'linear programs', miplib: 'mixed-integer programs', qp: 'quadratic programs', edge: 'the edge cases' };
+  const names = { lp: 'linear programs', miplib: 'mixed-integer programs', qp: 'quadratic programs' };
   const pool = activeRuntime === 'wasm' ? ' among browser solvers' : activeRuntime === 'native' ? ' among native-only solvers' : '';
-  els.lbTitle.textContent = isOverview
-    ? `${lead.solver.name} solves the most problems${pool}`
-    : `${lead.solver.name} leads on ${names[activeSuite] || splitSuiteName(suite).short}${pool}`;
+  const deciding = decidingProblems(problems, solvers, lead.solver.id);
+  els.lbTitle.textContent = `${lead.solver.name} ${deciding.length ? 'narrowly leads' : 'leads'} on ${names[activeSuite] || splitSuiteName(suite).short}${pool}`;
 
   const second = rows[1];
   const text = [`${lead.verified} of ${lead.applicable} problems solved and verified, with a mean time of ${fmtMs(lead.sgm)}.`];
   if (second) text.push(`${second.solver.name} is next with ${second.verified} of ${second.applicable} in ${fmtMs(second.sgm)}.`);
+  if (deciding.length === 1) {
+    text.push(`Without ${deciding[0].problem.name}, ${deciding[0].leader.name} would be first.`);
+  } else if (deciding.length) {
+    text.push(`Removing any one of ${deciding.length} problems would change who is first.`);
+  }
   text.push(`Ties go to the lower mean, which counts a miss as ${benchData.timeout_secs} s.`);
   els.lbSubtitle.textContent = text.join(' ');
 }
@@ -640,16 +700,17 @@ els.lbBody.addEventListener('click', (ev) => {
   navigate(dot.getAttribute('href'));
 });
 
-function solverSortValue(r, timeoutMs) {
+function solverSortValue(r, timeoutMs, suite) {
   if (!r || r.status === 'unsupported') return timeoutMs * 4;
-  if (isResultVerified(r)) return r.time_ms;
+  if (isResultVerified(r)) return suite === 'edge' ? 0 : r.time_ms;
   if (r.status === 'timeout') return timeoutMs * 2;
   return timeoutMs * 3;
 }
 
 function renderMatrix() {
   const baseProblems = filteredProblems();
-  els.matrixStatusKey.hidden = !baseProblems.some((p) => p.expected_status && p.expected_status !== 'optimal');
+  els.matrixStatusKey.hidden = activeSuite !== 'all';
+  els.matrixSpeedKey.hidden = activeSuite === 'edge';
   const solvers = filteredSolvers(baseProblems);
   const timeoutMs = benchData.timeout_secs * 1000;
 
@@ -660,8 +721,8 @@ function renderMatrix() {
     problems.sort((a, b) => {
       if (matrixSort.key === 'name') return dir * a.name.localeCompare(b.name);
       if (matrixSort.key === 'size') return dir * (a.nonzeros - b.nonzeros);
-      const va = solverSortValue(a.results[matrixSort.key], timeoutMs);
-      const vb = solverSortValue(b.results[matrixSort.key], timeoutMs);
+      const va = solverSortValue(a.results[matrixSort.key], timeoutMs, a.suite);
+      const vb = solverSortValue(b.results[matrixSort.key], timeoutMs, b.suite);
       return dir * (va - vb);
     });
   }
@@ -714,14 +775,14 @@ function renderMatrix() {
         const reason = r.status !== exp ? `got ${r.status}` : 'wrong result';
         return `<td class="num cell-err" aria-label="Failed verification (${escapeHtml(reason)})">${escapeHtml(reason)}</td>`;
       }
+      if (p.suite === 'edge') return '<td class="num">pass</td>';
       const ratio = (r.time_ms + 0.5) / (bestT + 0.5);
       let cls = '';
       if (Math.abs(r.time_ms - bestT) < 1e-6) cls = 'cell-best';
       else if (ratio <= 1.5) cls = 'cell-h2';
       else if (ratio <= 3.0) cls = 'cell-h3';
       else cls = 'cell-h4';
-      const suffix = p.expected_status && p.expected_status !== 'optimal' ? ` ${p.expected_status.slice(0, 3)}` : '';
-      return `<td class="num ${cls}">${fmtMs(r.time_ms)}${suffix}</td>`;
+      return `<td class="num ${cls}">${fmtMs(r.time_ms)}</td>`;
     }).join('');
 
     const expTag = p.expected_status && p.expected_status !== 'optimal'
@@ -772,7 +833,7 @@ function renderMethodology() {
     ['Threads', `${d.threads || 1} per solver, one solver at a time`],
     ['Time limit', `${d.timeout_secs} s per solve, enforced by the solver and by a watchdog process`],
     ['MIP gap', `${fmtTol(d.mip_rel_gap, '1e-4')} relative, for feasible, HiGHS, SCIP, CBC and GLPK`],
-    ['Timing', 'Wall clock around the solve call. Building the model and reading the file are not counted. Solves of 250 ms or less are the median of three runs.'],
+    ['Timing', 'Wall clock around the solve call. Building the model and reading the file are not counted, except that the CBC time includes copying the model in and the Clarabel time includes its setup. Solves of 250 ms or less are the median of three runs. Longer solves are run once, with one random seed.'],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
   els.methodologyContent.innerHTML = `
@@ -780,6 +841,7 @@ function renderMethodology() {
       <h2>Disclosure</h2>
       <div class="prose">
         <p>solver-arena is written and maintained by the author of <a href="https://github.com/cgaray/feasible" target="_blank" rel="noopener">feasible</a>, which is ranked here. The benchmark code, model files and checker are in <a href="https://github.com/cgaray/solver-arena" target="_blank" rel="noopener">the repository</a>.</p>
+        <p>All 32 LP, MIP and QP problems are also in feasible's own benchmark list. 27 of them, including 12 of the 14 MIPs, are in the sets that feasible is tuned on.</p>
         <p>The LP, MIP and QP problems come from Netlib, Kennington, MIPLIB 2017 and Maros–Mészáros. The edge cases are small models that test infeasible, unbounded and badly scaled input.</p>
       </div>
     </section>
@@ -802,15 +864,20 @@ function renderMethodology() {
       <h2>Ranking</h2>
       <div class="prose">
         <p>Solvers are ordered by the number of verified results, then by shifted geometric mean time: <code>exp(mean(ln(t + 10 ms))) - 10 ms</code>. A timeout, error or wrong result counts as ${d.timeout_secs} s.</p>
+        <p>LP, MIP and QP are ranked separately and there is no overall ranking. Edge cases are pass or fail. When solvers share the lowest recorded time on a problem, each is counted as fastest.</p>
       </div>
     </section>
 
     <section>
       <h2>Known differences</h2>
       <div class="prose">
-        <p>On QPs, HiGHS uses its default active-set solver. Clarabel and feasible use interior-point methods.</p>
+        <p>All native times come from one Apple silicon Mac, and other machines can give a different order. In a test on an x86 machine, a standard build of feasible was slower than Clarabel on seven of the eight QPs. A build that used newer processor instructions was faster on all eight.</p>
+        <p>On QPs, HiGHS uses its default active-set solver. Clarabel and feasible use interior-point methods. HiGHS also has an interior-point QP solver, HiPO, which is not included here. In a test on five of these QPs on that x86 machine, HiPO was 3 to 146 times faster than the default on four and slower on one. It was slower than the faster build of feasible on all five.</p>
+        <p>HiGHS 1.16.0 stops with an error on MOSARQP1. Version 1.16.1 solves it.</p>
+        <p>lp_solve and microlp are not given the 1e-4 MIP gap and use their own, tighter defaults. Setting it did not change which MIPs they solved in a test.</p>
+        <p>CBC fails the unbounded LP because the C interface used here reports it as infeasible. In a test with CBC 2.10.11, the solver's own log identified the model as unbounded.</p>
         <p>HiGHS runs QPs natively but not in the browser, because the LP reader in <code>highs-js</code> does not accept quadratic terms.</p>
-        <p>In the browser, feasible, microlp and Clarabel read the model in Rust. <code>highs-js</code> is given LP text and <code>glpk.js</code> is given JSON. The checker is the same Rust code for all five and does not call a solver.</p>
+        <p>In the browser, feasible, microlp and Clarabel read the model in Rust. <code>highs-js</code> is given LP text and <code>glpk.js</code> is given JSON. The checker is the same Rust code for all five and does not call a solver. The solvers keep their default MIP gaps in the browser, which are 1e-6 for feasible and 1e-4 for HiGHS.</p>
       </div>
     </section>
 
